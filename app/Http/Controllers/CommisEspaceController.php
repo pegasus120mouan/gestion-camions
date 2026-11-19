@@ -10,6 +10,7 @@ use App\Models\EtapeTransfertGroupe;
 use App\Models\FicheSortie;
 use App\Models\Parc;
 use App\Models\PontEtat;
+use App\Models\PrixUnitaireStock;
 use App\Models\Produit;
 use App\Models\Stock;
 use App\Models\TransfertPont;
@@ -70,6 +71,7 @@ class CommisEspaceController extends Controller
 
         $stockParParc = [];
         $stockPont = 0.0;
+        $aujourdhui = now()->toDateString();
         foreach ($stocksOuverts as $stock) {
             $disponible = $this->transfertGroupe->calculerStockDisponible($stock);
             $parcId = (int) ($stock->parc_id ?? 0);
@@ -82,6 +84,8 @@ class CommisEspaceController extends Controller
                     'produit_id' => null,
                     'nom_produit' => null,
                     'prix_unitaire' => 0.0,
+                    'prix_periode' => null,
+                    'prix_jour' => 0.0,
                 ];
             }
             $stockParParc[$parcId]['disponible'] += $disponible;
@@ -90,13 +94,33 @@ class CommisEspaceController extends Controller
                 'disponible' => $disponible,
             ];
             if ($stockParParc[$parcId]['stock_id'] === null) {
+                $produitId = $stock->produit_id ? (int) $stock->produit_id : 0;
+                $periode = $produitId > 0
+                    ? PrixUnitaireStock::detailPourProduitADate($produitId, $aujourdhui)
+                    : null;
                 $stockParParc[$parcId]['stock_id'] = (int) $stock->id;
                 $stockParParc[$parcId]['accepte_entrees'] = $stock->accepteEntrees();
-                $stockParParc[$parcId]['produit_id'] = $stock->produit_id ? (int) $stock->produit_id : null;
+                $stockParParc[$parcId]['produit_id'] = $produitId > 0 ? $produitId : null;
                 $stockParParc[$parcId]['nom_produit'] = $stock->nom_produit;
                 $stockParParc[$parcId]['prix_unitaire'] = (float) ($stock->prix_unitaire ?? 0);
+                $stockParParc[$parcId]['prix_periode'] = $periode;
+                $stockParParc[$parcId]['prix_jour'] = (float) ($periode['prix'] ?? 0);
             }
             $stockPont += $disponible;
+        }
+
+        $tarifsProduits = [];
+        foreach ($stockParParc as $info) {
+            $produitId = (int) ($info['produit_id'] ?? 0);
+            if ($produitId <= 0 || isset($tarifsProduits[$produitId])) {
+                continue;
+            }
+            $tarifsProduits[$produitId] = [
+                'produit_id' => $produitId,
+                'nom_produit' => (string) ($info['nom_produit'] ?: 'Produit'),
+                'prix_periode' => $info['prix_periode'],
+                'prix_jour' => (float) ($info['prix_jour'] ?? 0),
+            ];
         }
 
         return view('commis.espace', [
@@ -109,6 +133,9 @@ class CommisEspaceController extends Controller
             ],
             'parcs' => $parcs,
             'produits' => Produit::query()->orderBy('nom')->get(['id', 'nom']),
+            'prixUnitairesParProduit' => PrixUnitaireStock::cartePrixPourDate(now()),
+            'prixUnitaireLookupUrl' => route('api.prix_unitaire_stock'),
+            'tarifsProduits' => array_values($tarifsProduits),
             'solde' => $solde,
             'gerable' => $gerable,
             'peutEntrerStock' => $peutEntrerStock,
@@ -236,9 +263,10 @@ class CommisEspaceController extends Controller
                 'commentaire' => ['nullable', 'string', 'max:500'],
             ]);
 
-            $prixUnitaire = array_key_exists('prix_unitaire', $validated) && $validated['prix_unitaire'] !== null
-                ? (float) $validated['prix_unitaire']
-                : (float) ($stockOuvert->prix_unitaire ?? 0);
+            $prixUnitaire = (float) (PrixUnitaireStock::prixPourProduitADate(
+                (int) ($stockOuvert->produit_id ?? 0),
+                $validated['date_entree']
+            ) ?? 0);
             $quantite = (float) $validated['quantite'];
 
             EntreeStock::create([
@@ -247,11 +275,11 @@ class CommisEspaceController extends Controller
                 'prix_unitaire' => $prixUnitaire,
                 'montant_total' => round($prixUnitaire * $quantite, 2),
                 'date_entree' => $validated['date_entree'],
-                'commentaire' => $validated['commentaire'] ?? ('Approvisionnement commis — ' . ($commis->nom_complet ?: $user->login)),
+                'commentaire' => $validated['commentaire'] ?? ('Entrée stock commis — ' . ($commis->nom_complet ?: $user->login)),
             ]);
 
             return redirect()->route('commis.espace')
-                ->with('success', 'Stock du parc « ' . $parc->nom . ' » approvisionné (+' . number_format($quantite, 0, ',', ' ') . ' kg).');
+                ->with('success', 'Entrée stock enregistrée pour « ' . $parc->nom . ' » (+' . number_format($quantite, 0, ',', ' ') . ' kg).');
         }
 
         $validated = $request->validate([
@@ -263,7 +291,10 @@ class CommisEspaceController extends Controller
         ]);
 
         $produit = Produit::query()->find($validated['produit_id']);
-        $prixUnitaire = (float) ($validated['prix_unitaire'] ?? 0);
+        $prixUnitaire = (float) (PrixUnitaireStock::prixPourProduitADate(
+            (int) $validated['produit_id'],
+            $validated['date_entree']
+        ) ?? 0);
         $quantite = (float) $validated['quantite'];
         $codePont = (string) ($commis->code_pont ?: 'PONT');
 
@@ -287,7 +318,7 @@ class CommisEspaceController extends Controller
         ]);
 
         return redirect()->route('commis.espace')
-            ->with('success', 'Stock ouvert et approvisionné pour « ' . $parc->nom . ' » (+' . number_format($quantite, 0, ',', ' ') . ' kg).');
+            ->with('success', 'Stock ouvert — entrée stock pour « ' . $parc->nom . ' » (+' . number_format($quantite, 0, ',', ' ') . ' kg).');
     }
 
     /**

@@ -284,25 +284,35 @@
             </li>
             @endpeut
 
-            @peut('ponts.liste', 'ponts.gerer', 'ponts.stocks')
-            <li class="menu-item">
+            @peut('ponts.liste', 'ponts.gerer', 'ponts.stocks', 'ponts.prix')
+            <li class="menu-item {{ request()->routeIs('ponts.*') ? 'active open' : '' }}">
               <a href="javascript:void(0);" class="menu-link menu-toggle">
                 <i class="menu-icon tf-icons bx bx-map" style="color: #28c76f;"></i>
                 <div class="text-truncate" data-i18n="Weighbridges">Gestion ponts PGF</div>
               </a>
 
               <ul class="menu-sub">
-                <li class="menu-item">
+                @peut('ponts.liste', 'ponts.gerer', 'ponts.stocks')
+                <li class="menu-item {{ request()->routeIs('ponts.index') ? 'active' : '' }}">
                   <a href="{{ route('ponts.index') }}" class="menu-link">
                     <div class="text-truncate" data-i18n="Weighbridges list">Liste des ponts</div>
                   </a>
                 </li>
 
-                <li class="menu-item">
+                <li class="menu-item {{ request()->routeIs('ponts.sorties') ? 'active' : '' }}">
                   <a href="{{ route('ponts.sorties') }}" class="menu-link">
                     <div class="text-truncate" data-i18n="Sorties">Sorties</div>
                   </a>
                 </li>
+                @endpeut
+
+                @peut('ponts.prix', 'ponts.gerer')
+                <li class="menu-item {{ request()->routeIs('ponts.prix_unitaires.*') ? 'active' : '' }}">
+                  <a href="{{ route('ponts.prix_unitaires.index') }}" class="menu-link">
+                    <div class="text-truncate">Prix unitaire</div>
+                  </a>
+                </li>
+                @endpeut
               </ul>
             </li>
             @endpeut

@@ -56,6 +56,7 @@ return [
                 'ponts.liste' => 'Liste des ponts',
                 'ponts.gerer' => 'Gérer les ponts',
                 'ponts.stocks' => 'Stocks par pont',
+                'ponts.prix' => 'Prix unitaire stock',
             ],
         ],
         'pesage' => [
@@ -174,7 +175,7 @@ return [
                 'fiches.liste', 'fiches.creer', 'fiches.modifier', 'fiches.decharger',
                 'tickets.tous', 'tickets.locaux', 'tickets.en_attente', 'tickets.valider',
                 'tickets.unipalm', 'tickets.modifier', 'tickets.supprimer', 'tickets.pdf',
-                'ponts.liste', 'ponts.gerer', 'ponts.stocks',
+                'ponts.liste', 'ponts.gerer', 'ponts.stocks', 'ponts.prix',
                 'pesage.liste', 'pesage.creer',
                 'finances.vue', 'finances.montant_pisteur', 'finances.montant_hors_pgf',
                 'finances.montant_particulier', 'finances.sorties', 'finances.recus', 'finances.salaires',
@@ -202,7 +203,7 @@ return [
                 'fiches.liste', 'fiches.creer', 'fiches.modifier', 'fiches.decharger',
                 'tickets.tous', 'tickets.locaux', 'tickets.en_attente', 'tickets.valider',
                 'tickets.unipalm', 'tickets.modifier', 'tickets.supprimer', 'tickets.pdf',
-                'ponts.liste', 'ponts.gerer', 'ponts.stocks',
+                'ponts.liste', 'ponts.gerer', 'ponts.stocks', 'ponts.prix',
                 'pesage.liste', 'pesage.creer',
                 'finances.vue', 'finances.montant_pisteur', 'finances.montant_hors_pgf',
                 'finances.montant_particulier', 'finances.sorties', 'finances.recus', 'finances.salaires',
@@ -246,6 +247,7 @@ return [
             'couleur' => 'secondary',
             'permissions' => [
                 'dashboard',
+                'ponts.liste', 'ponts.prix',
                 'utilisateurs.liste', 'utilisateurs.admins', 'utilisateurs.gestionnaires',
                 'utilisateurs.commis', 'utilisateurs.agents', 'utilisateurs.chauffeurs', 'utilisateurs.creer',
                 'fournisseurs.gerer', 'parcs.gerer',

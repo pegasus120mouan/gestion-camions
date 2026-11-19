@@ -6,6 +6,7 @@ use App\Models\EntreeStock;
 use App\Models\EtapeTransfertGroupe;
 use App\Models\FicheSortie;
 use App\Models\PontEtat;
+use App\Models\PrixUnitaireStock;
 use App\Models\Stock;
 use App\Models\Usine;
 use App\Services\TransfertGroupeService;
@@ -445,6 +446,8 @@ class PontController extends Controller
             'totalDepensesPont' => $totalDepensesPont,
             'external_error' => null,
             'parcs' => \App\Models\Parc::where('id_pont', $id_pont)->where('statut', 'actif')->get(),
+            'prixUnitairesParProduit' => PrixUnitaireStock::cartePrixPourDate(now()),
+            'prixUnitaireLookupUrl' => route('api.prix_unitaire_stock'),
         ]);
     }
 
@@ -500,8 +503,11 @@ class PontController extends Controller
             return redirect()->route('ponts.stock', ['id_pont' => $id_pont])->withErrors(['error' => 'Un stock est déjà ouvert pour le parc "' . $parc->nom . '". Fermez-le avant d\'en créer un nouveau.']);
         }
 
-        // Calculer le montant total (prix_unitaire * quantité)
-        $prixUnitaire = $validated['prix_unitaire'] ?? 0;
+        // Prix unitaire imposé par le tarif période/produit (sinon 0)
+        $prixUnitaire = (float) (PrixUnitaireStock::prixPourProduitADate(
+            (int) $validated['produit_id'],
+            $validated['date']
+        ) ?? 0);
         $montantTotal = $prixUnitaire * $validated['quantite'];
 
         // Récupérer le produit
@@ -626,8 +632,11 @@ class PontController extends Controller
                 ->withErrors(['error' => 'Ce stock est désactivé. Réactivez-le pour ajouter une entrée.']);
         }
 
-        // Calculer le montant total
-        $prixUnitaire = $validated['prix_unitaire'] ?? 0;
+        // Prix unitaire imposé par le tarif période/produit (sinon 0)
+        $prixUnitaire = (float) (PrixUnitaireStock::prixPourProduitADate(
+            (int) ($stock->produit_id ?? 0),
+            $validated['date_entree']
+        ) ?? 0);
         $montantTotal = $prixUnitaire * $validated['quantite'];
 
         \App\Models\EntreeStock::create([

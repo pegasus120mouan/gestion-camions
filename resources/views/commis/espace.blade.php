@@ -41,6 +41,8 @@
         $peutEntrer = !empty($peutEntrerStock);
         $produitsListe = $produits ?? collect();
         $soldePont = (float) ($solde ?? 0);
+        $prixUnitairesParProduit = $prixUnitairesParProduit ?? [];
+        $prixUnitaireLookupUrl = $prixUnitaireLookupUrl ?? '';
       @endphp
       <div class="row g-3 mb-4">
         <div class="col-md-6">
@@ -113,6 +115,60 @@
         </div>
       @endif
 
+      @php $tarifs = $tarifsProduits ?? []; @endphp
+      @if(!empty($tarifs))
+        <div class="row g-3 mb-4">
+          @foreach($tarifs as $tarif)
+            @php
+              $periode = $tarif['prix_periode'] ?? null;
+              $prixJour = (float) ($tarif['prix_jour'] ?? 0);
+              $prixPeriodeVal = (float) ($periode['prix'] ?? 0);
+              $debut = !empty($periode['date_debut']) ? \Carbon\Carbon::parse($periode['date_debut'])->format('d/m/Y') : null;
+              $fin = !empty($periode['date_fin']) ? \Carbon\Carbon::parse($periode['date_fin'])->format('d/m/Y') : null;
+            @endphp
+            <div class="col-md-6">
+              <div class="card h-100">
+                <div class="card-body">
+                  <div class="d-flex justify-content-between align-items-start mb-3">
+                    <div>
+                      <div class="text-muted small text-uppercase">Produit</div>
+                      <div class="fw-bold">{{ $tarif['nom_produit'] }}</div>
+                    </div>
+                    <i class="bx bx-purchase-tag-alt text-primary fs-3"></i>
+                  </div>
+                  <div class="row g-2">
+                    <div class="col-6">
+                      <div class="border rounded p-2 h-100" style="background:#f8f7fa;">
+                        <div class="small text-muted mb-1">Prix de la période</div>
+                        <div class="fw-bold text-primary">
+                          {{ number_format($prixPeriodeVal, 0, ',', ' ') }} FCFA/kg
+                        </div>
+                        <div class="small text-muted mt-1">
+                          @if($debut)
+                            {{ $debut }} → {{ $fin ?: '∞' }}
+                          @else
+                            Non défini
+                          @endif
+                        </div>
+                      </div>
+                    </div>
+                    <div class="col-6">
+                      <div class="border rounded p-2 h-100" style="background:#f8f7fa;">
+                        <div class="small text-muted mb-1">Prix du jour</div>
+                        <div class="fw-bold text-danger">
+                          {{ number_format($prixJour, 0, ',', ' ') }} FCFA/kg
+                        </div>
+                        <div class="small text-muted mt-1">{{ now()->format('d/m/Y') }}</div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          @endforeach
+        </div>
+      @endif
+
       <div class="card">
         <div class="card-header d-flex justify-content-between align-items-center">
           <span><i class="bx bx-building-house me-1"></i>Parcs associés au pont</span>
@@ -126,6 +182,8 @@
                 <th>Code</th>
                 <th>Responsable</th>
                 <th class="text-end">Stock disponible</th>
+                <th class="text-end">Prix période</th>
+                <th class="text-end">Prix du jour</th>
                 <th>Statut</th>
                 <th class="text-end">Action</th>
               </tr>
@@ -138,6 +196,11 @@
                   $details = $infoStock['details'] ?? [];
                   $aStockOuvert = !empty($infoStock['stock_id']);
                   $peutApproParc = $peutEntrer && (! $aStockOuvert || !empty($infoStock['accepte_entrees']));
+                  $periodeParc = $infoStock['prix_periode'] ?? null;
+                  $prixJourParc = (float) ($infoStock['prix_jour'] ?? 0);
+                  $prixPeriodeParc = (float) ($periodeParc['prix'] ?? 0);
+                  $debutParc = !empty($periodeParc['date_debut']) ? \Carbon\Carbon::parse($periodeParc['date_debut'])->format('d/m/Y') : null;
+                  $finParc = !empty($periodeParc['date_fin']) ? \Carbon\Carbon::parse($periodeParc['date_fin'])->format('d/m/Y') : null;
                 @endphp
                 <tr>
                   <td class="fw-semibold">{{ $parc->nom }}</td>
@@ -157,6 +220,20 @@
                       <div class="small text-muted">{{ $details[0]['produit'] }}</div>
                     @endif
                   </td>
+                  <td class="text-end">
+                    @if($prixPeriodeParc > 0)
+                      <span class="fw-semibold text-primary">{{ number_format($prixPeriodeParc, 0, ',', ' ') }}</span>
+                      <div class="small text-muted">{{ $debutParc }} → {{ $finParc ?: '∞' }}</div>
+                    @else
+                      <span class="text-muted">0</span>
+                    @endif
+                  </td>
+                  <td class="text-end">
+                    <span class="fw-semibold text-danger">
+                      {{ number_format($prixJourParc, 0, ',', ' ') }}
+                    </span>
+                    <div class="small text-muted">FCFA/kg</div>
+                  </td>
                   <td>
                     @if($parc->isActif())
                       <span class="badge bg-label-success">Actif</span>
@@ -170,7 +247,7 @@
                               class="btn btn-sm btn-primary"
                               data-bs-toggle="modal"
                               data-bs-target="#modalApproParc{{ $parc->id }}">
-                        <i class="bx bx-plus-circle me-1"></i>Approvisionner
+                        <i class="bx bx-plus-circle me-1"></i>Entre Stock
                       </button>
                     @elseif($aStockOuvert && empty($infoStock['accepte_entrees']))
                       <button type="button" class="btn btn-sm btn-secondary" disabled title="Stock désactivé">
@@ -185,7 +262,7 @@
                 </tr>
               @empty
                 <tr>
-                  <td colspan="6" class="text-center text-muted py-4">Aucun parc actif associé à ce pont.</td>
+                  <td colspan="8" class="text-center text-muted py-4">Aucun parc actif associé à ce pont.</td>
                 </tr>
               @endforelse
             </tbody>
@@ -194,7 +271,7 @@
                 <tr class="table-light">
                   <td colspan="3" class="fw-bold text-end">Total pont</td>
                   <td class="text-end fw-bold text-success">{{ number_format($stockPontKg, 0, ',', ' ') }} kg</td>
-                  <td colspan="2"></td>
+                  <td colspan="4"></td>
                 </tr>
               </tfoot>
             @endif
@@ -206,57 +283,66 @@
         @php
           $infoStock = $stocksParParc[(int) $parc->id] ?? null;
           $aStockOuvert = !empty($infoStock['stock_id']);
-          $prixDefaut = (float) ($infoStock['prix_unitaire'] ?? 0);
-        @endphp
-        <div class="modal fade" id="modalApproParc{{ $parc->id }}" tabindex="-1" aria-hidden="true">
-          <div class="modal-dialog">
-            <div class="modal-content">
-              <form method="POST" action="{{ route('commis.parc.approvisionner', $parc) }}">
-                @csrf
-                <div class="modal-header bg-primary text-white">
-                  <h5 class="modal-title text-white">
-                    <i class="bx bx-package me-2"></i>Approvisionner le parc
-                  </h5>
-                  <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
-                </div>
-                <div class="modal-body">
-                  <div class="mb-3">
-                    <label class="form-label text-muted mb-1">Parc</label>
-                    <p class="fw-bold mb-0">{{ $parc->nom }}</p>
-                    @if($parc->code)
-                      <small class="text-muted"><code>{{ $parc->code }}</code></small>
-                    @endif
-                  </div>
+                  $prixDefautStock = (float) ($infoStock['prix_unitaire'] ?? 0);
+                  $produitIdStock = (int) ($infoStock['produit_id'] ?? 0);
+                  $prixPeriode = $produitIdStock > 0
+                    ? ($prixUnitairesParProduit[$produitIdStock] ?? null)
+                    : null;
+                  $prixDefaut = $prixPeriode !== null ? (float) $prixPeriode : $prixDefautStock;
+                @endphp
+                <div class="modal fade" id="modalApproParc{{ $parc->id }}" tabindex="-1" aria-hidden="true">
+                  <div class="modal-dialog">
+                    <div class="modal-content">
+                      <form method="POST" action="{{ route('commis.parc.approvisionner', $parc) }}">
+                        @csrf
+                        <div class="modal-header bg-primary text-white">
+                          <h5 class="modal-title text-white">
+                            <i class="bx bx-package me-2"></i>Entre Stock
+                          </h5>
+                          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                        </div>
+                        <div class="modal-body">
+                          <div class="mb-3">
+                            <label class="form-label text-muted mb-1">Parc</label>
+                            <p class="fw-bold mb-0">{{ $parc->nom }}</p>
+                            @if($parc->code)
+                              <small class="text-muted"><code>{{ $parc->code }}</code></small>
+                            @endif
+                          </div>
 
-                  @if($aStockOuvert)
-                    <div class="alert alert-info py-2">
-                      Entrée sur le stock ouvert
-                      @if(!empty($infoStock['nom_produit']))
-                        — <strong>{{ $infoStock['nom_produit'] }}</strong>
-                      @endif
-                    </div>
-                  @else
-                    <div class="mb-3">
-                      <label class="form-label">Produit <span class="text-danger">*</span></label>
-                      <select name="produit_id" class="form-select" required>
-                        <option value="">-- Sélectionner un produit --</option>
-                        @foreach($produitsListe as $produit)
-                          <option value="{{ $produit->id }}">{{ $produit->nom }}</option>
-                        @endforeach
-                      </select>
-                      <small class="text-muted">Aucun stock ouvert : une ouverture sera créée.</small>
-                    </div>
-                  @endif
+                          @if($aStockOuvert)
+                            <div class="alert alert-info py-2">
+                              Entrée sur le stock ouvert
+                              @if(!empty($infoStock['nom_produit']))
+                                — <strong>{{ $infoStock['nom_produit'] }}</strong>
+                              @endif
+                            </div>
+                            <input type="hidden" class="js-appro-produit" data-parc="{{ $parc->id }}" value="{{ $produitIdStock }}">
+                          @else
+                            <div class="mb-3">
+                              <label class="form-label">Produit <span class="text-danger">*</span></label>
+                              <select name="produit_id" class="form-select js-appro-produit" data-parc="{{ $parc->id }}" required>
+                                <option value="">-- Sélectionner un produit --</option>
+                                @foreach($produitsListe as $produit)
+                                  <option value="{{ $produit->id }}">{{ $produit->nom }}</option>
+                                @endforeach
+                              </select>
+                              <small class="text-muted">Aucun stock ouvert : une ouverture sera créée.</small>
+                            </div>
+                          @endif
 
-                  <div class="mb-3">
-                    <label class="form-label">Quantité (kg) <span class="text-danger">*</span></label>
-                    <input type="number" name="quantite" class="form-control js-appro-qte" data-parc="{{ $parc->id }}" min="0.01" step="0.01" placeholder="Ex: 5000" required>
-                  </div>
+                          <div class="mb-3">
+                            <label class="form-label">Quantité (kg) <span class="text-danger">*</span></label>
+                            <input type="number" name="quantite" class="form-control js-appro-qte" data-parc="{{ $parc->id }}" min="0.01" step="0.01" placeholder="Ex: 5000" required>
+                          </div>
 
-                  <div class="mb-3">
-                    <label class="form-label">Prix unitaire (FCFA/kg)</label>
-                    <input type="number" name="prix_unitaire" class="form-control js-appro-prix" data-parc="{{ $parc->id }}" min="0" step="0.01" value="{{ $prixDefaut > 0 ? $prixDefaut : '' }}" placeholder="Ex: 150">
-                  </div>
+                          <div class="mb-3">
+                            <label class="form-label">Prix unitaire (FCFA/kg)</label>
+                            <input type="number" name="prix_unitaire" class="form-control js-appro-prix" data-parc="{{ $parc->id }}" min="0" step="0.01" value="{{ $prixDefaut > 0 ? $prixDefaut : 0 }}" readonly style="background-color: #e9ecef;">
+                            <small class="text-muted js-appro-prix-hint" data-parc="{{ $parc->id }}">
+                              {{ $prixDefaut > 0 ? 'Tarif période/produit (non modifiable).' : 'Aucun tarif défini : 0 FCFA/kg.' }}
+                            </small>
+                          </div>
 
                   <div class="mb-3">
                     <label class="form-label">Montant total</label>
@@ -273,7 +359,7 @@
 
                   <div class="mb-3">
                     <label class="form-label">Date <span class="text-danger">*</span></label>
-                    <input type="date" name="date_entree" class="form-control" value="{{ date('Y-m-d') }}" required>
+                    <input type="date" name="date_entree" class="form-control js-appro-date" data-parc="{{ $parc->id }}" value="{{ date('Y-m-d') }}" required>
                   </div>
 
                   <div class="mb-0">
@@ -298,6 +384,9 @@
 
 <script>
 (function () {
+  var prixMap = @json($prixUnitairesParProduit ?? []);
+  var lookupUrl = @json($prixUnitaireLookupUrl ?? '');
+
   function majMontant(parcId) {
     var qteEl = document.querySelector('.js-appro-qte[data-parc="' + parcId + '"]');
     var prixEl = document.querySelector('.js-appro-prix[data-parc="' + parcId + '"]');
@@ -309,9 +398,45 @@
     }
   }
 
+  function chargerPrix(parcId) {
+    var produitEl = document.querySelector('.js-appro-produit[data-parc="' + parcId + '"]');
+    var dateEl = document.querySelector('.js-appro-date[data-parc="' + parcId + '"]');
+    var prixEl = document.querySelector('.js-appro-prix[data-parc="' + parcId + '"]');
+    if (!produitEl || !prixEl) return;
+    var produitId = produitEl.value;
+    var date = dateEl ? dateEl.value : '';
+    if (!produitId) return;
+
+    function apply(prix) {
+      var valeur = (prix !== null && prix !== undefined && !isNaN(prix)) ? Number(prix) : 0;
+      prixEl.value = valeur;
+      var hint = document.querySelector('.js-appro-prix-hint[data-parc="' + parcId + '"]');
+      if (hint) {
+        hint.textContent = valeur > 0
+          ? 'Tarif période/produit (non modifiable).'
+          : 'Aucun tarif défini : 0 FCFA/kg.';
+      }
+      majMontant(parcId);
+    }
+
+    if (lookupUrl) {
+      fetch(lookupUrl + '?produit_id=' + encodeURIComponent(produitId) + '&date=' + encodeURIComponent(date || ''))
+        .then(function (r) { return r.json(); })
+        .then(function (data) { apply(data.prix); })
+        .catch(function () { apply(prixMap[produitId] || null); });
+      return;
+    }
+    apply(prixMap[produitId] || null);
+  }
+
   document.querySelectorAll('.js-appro-qte, .js-appro-prix').forEach(function (el) {
     el.addEventListener('input', function () {
       majMontant(el.getAttribute('data-parc'));
+    });
+  });
+  document.querySelectorAll('.js-appro-produit, .js-appro-date').forEach(function (el) {
+    el.addEventListener('change', function () {
+      chargerPrix(el.getAttribute('data-parc'));
     });
   });
 })();

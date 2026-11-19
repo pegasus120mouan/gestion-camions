@@ -568,7 +568,7 @@
           </div>
           <div class="mb-3">
             <label class="form-label">Produit <span class="text-danger">*</span></label>
-            <select name="produit_id" class="form-select" required>
+            <select name="produit_id" id="stock_produit_id" class="form-select" required>
               <option value="">-- Sélectionner un produit --</option>
               @foreach(\App\Models\Produit::orderBy('nom')->get() as $produit)
                 <option value="{{ $produit->id }}">{{ $produit->nom }}</option>
@@ -581,8 +581,9 @@
           </div>
           <div class="mb-3">
             <label class="form-label">Prix unitaire (FCFA/kg)</label>
-            <input type="text" id="prix_unitaire_display" class="form-control" placeholder="Ex: 150" onchange="calculerMontantStock()" oninput="formatPrixUnitaire(this); calculerMontantStock()" />
+            <input type="text" id="prix_unitaire_display" class="form-control" value="0" readonly style="background-color: #e9ecef;" />
             <input type="hidden" name="prix_unitaire" id="prix_unitaire_hidden" value="0" />
+            <small class="text-muted" id="prix_unitaire_hint">Issu du tarif période/produit (sinon 0).</small>
           </div>
           <div class="mb-3">
             <label class="form-label">Montant total</label>
@@ -594,7 +595,7 @@
           </div>
           <div class="mb-3">
             <label class="form-label">Date</label>
-            <input type="date" name="date" class="form-control" value="{{ date('Y-m-d') }}" />
+            <input type="date" name="date" id="stock_date" class="form-control" value="{{ date('Y-m-d') }}" />
           </div>
         </div>
         <div class="modal-footer">
@@ -842,9 +843,20 @@
             <label class="form-label">Quantité (kg) <span class="text-danger">*</span></label>
             <input type="number" name="quantite" class="form-control entree-quantite" data-stock="{{ $stockItem->id }}" placeholder="Ex: 5000" min="0" step="0.01" required />
           </div>
+          @php
+            $prixDefautEntree = $prixUnitairesParProduit[(int) ($stockItem->produit_id ?? 0)] ?? null;
+            $prixDefautEntreeVal = $prixDefautEntree !== null ? (float) $prixDefautEntree : 0;
+          @endphp
           <div class="mb-3">
             <label class="form-label">Prix unitaire (FCFA/kg)</label>
-            <input type="number" name="prix_unitaire" class="form-control entree-prix" data-stock="{{ $stockItem->id }}" placeholder="Ex: 150" min="0" step="1" />
+            <input type="number" name="prix_unitaire" class="form-control entree-prix" data-stock="{{ $stockItem->id }}" data-produit="{{ $stockItem->produit_id }}" min="0" step="1" value="{{ $prixDefautEntreeVal }}" readonly style="background-color: #e9ecef;" />
+            <small class="text-muted">
+              @if($prixDefautEntree !== null)
+                Tarif défini pour « {{ $stockItem->nom_produit ?: '—' }} » sur la période.
+              @else
+                Aucun tarif défini pour ce produit : 0 FCFA/kg.
+              @endif
+            </small>
           </div>
           <div class="mb-3">
             <label class="form-label">Montant total</label>
@@ -856,7 +868,7 @@
           </div>
           <div class="mb-3">
             <label class="form-label">Date d'entrée <span class="text-danger">*</span></label>
-            <input type="date" name="date_entree" class="form-control" value="{{ date('Y-m-d') }}" required />
+            <input type="date" name="date_entree" class="form-control entree-date" data-stock="{{ $stockItem->id }}" value="{{ date('Y-m-d') }}" required />
           </div>
           <div class="mb-3">
             <label class="form-label">Commentaire</label>
@@ -940,8 +952,53 @@ function calculerMontantStock() {
   document.getElementById('montant_total_display').value = montantTotal.toLocaleString('fr-FR').replace(/,/g, ' ');
 }
 
+var prixUnitairesParProduit = @json($prixUnitairesParProduit ?? []);
+var prixUnitaireLookupUrl = @json($prixUnitaireLookupUrl ?? '');
+
+function appliquerPrixUnitaire(prix) {
+  var display = document.getElementById('prix_unitaire_display');
+  var hidden = document.getElementById('prix_unitaire_hidden');
+  var hint = document.getElementById('prix_unitaire_hint');
+  var valeur = (prix !== null && prix !== undefined && !isNaN(prix)) ? Number(prix) : 0;
+  if (hidden) hidden.value = valeur;
+  if (display) display.value = valeur.toLocaleString('fr-FR');
+  if (hint) {
+    hint.textContent = valeur > 0
+      ? 'Tarif période/produit appliqué (non modifiable).'
+      : 'Aucun tarif défini pour ce produit : 0 FCFA/kg.';
+  }
+  calculerMontantStock();
+}
+
+function chargerPrixPourProduitDate(produitId, date, callback) {
+  if (!produitId) {
+    if (callback) callback(null);
+    return;
+  }
+  if (prixUnitaireLookupUrl) {
+    fetch(prixUnitaireLookupUrl + '?produit_id=' + encodeURIComponent(produitId) + '&date=' + encodeURIComponent(date || ''))
+      .then(function (r) { return r.json(); })
+      .then(function (data) { if (callback) callback(data.prix); })
+      .catch(function () {
+        if (callback) callback(prixUnitairesParProduit[produitId] ?? null);
+      });
+    return;
+  }
+  if (callback) callback(prixUnitairesParProduit[produitId] ?? null);
+}
+
 // Gestion des entrées supplémentaires
 document.addEventListener('DOMContentLoaded', function() {
+  var produitSelect = document.getElementById('stock_produit_id');
+  var dateInput = document.getElementById('stock_date');
+  function syncPrixStock() {
+    var produitId = produitSelect ? produitSelect.value : '';
+    var date = dateInput ? dateInput.value : '';
+    chargerPrixPourProduitDate(produitId, date, appliquerPrixUnitaire);
+  }
+  if (produitSelect) produitSelect.addEventListener('change', syncPrixStock);
+  if (dateInput) dateInput.addEventListener('change', syncPrixStock);
+
   // Calcul montant pour les entrées - quantité
   document.querySelectorAll('.entree-quantite').forEach(function(input) {
     input.addEventListener('input', function() {
@@ -955,6 +1012,23 @@ document.addEventListener('DOMContentLoaded', function() {
     input.addEventListener('input', function() {
       let stockId = this.dataset.stock;
       calculerMontantEntree(stockId);
+    });
+    // Préremplir montant au chargement si prix déjà présent
+    if (input.value) {
+      calculerMontantEntree(input.dataset.stock);
+    }
+  });
+
+  document.querySelectorAll('.entree-date').forEach(function(input) {
+    input.addEventListener('change', function() {
+      var stockId = this.dataset.stock;
+      var prixInput = document.querySelector('.entree-prix[data-stock="' + stockId + '"]');
+      if (!prixInput) return;
+      var produitId = prixInput.dataset.produit;
+      chargerPrixPourProduitDate(produitId, this.value, function (prix) {
+        prixInput.value = (prix !== null && prix !== undefined && !isNaN(prix)) ? Number(prix) : 0;
+        calculerMontantEntree(stockId);
+      });
     });
   });
 });
