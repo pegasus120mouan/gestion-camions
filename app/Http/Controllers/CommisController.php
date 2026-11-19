@@ -4,29 +4,108 @@ namespace App\Http\Controllers;
 
 use App\Models\Commis;
 use App\Models\User;
+use App\Services\CamionsDatabaseResolver;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 
 class CommisController extends Controller
 {
     private function fetchPonts(): array
     {
+        $ponts = [];
+
         try {
             $mesPontsUrl = (string) config('services.external_auth.mes_ponts_url');
             $timeout = (int) config('services.external_auth.timeout', 10);
             $response = Http::acceptJson()->withoutVerifying()->timeout($timeout)->get($mesPontsUrl);
 
             if ($response->successful()) {
-                return $response->json('ponts') ?? [];
+                $ponts = $response->json('ponts') ?? [];
             }
         } catch (\Throwable $e) {
             // Ignorer
         }
 
-        return [];
+        return $this->enrichirGerantsDepuisUnipalm(is_array($ponts) ? $ponts : []);
+    }
+
+    /**
+     * Remplace le libellé API du gérant par le nom de l'agent Unipalm (v2)
+     * lié via pont_bascule.id_agent (ex. "Zongo Abdoulaye" au lieu de "PGF-DATA ZONGO ABDOULAYE").
+     *
+     * @param  list<array<string, mixed>>  $ponts
+     * @return list<array<string, mixed>>
+     */
+    private function enrichirGerantsDepuisUnipalm(array $ponts): array
+    {
+        if ($ponts === []) {
+            return $ponts;
+        }
+
+        $resolver = app(CamionsDatabaseResolver::class);
+        $connection = $resolver->connection() ?? $resolver->connectionForAuth();
+        if ($connection === null
+            || ! Schema::connection($connection)->hasTable('pont_bascule')
+            || ! Schema::connection($connection)->hasTable('agents')
+        ) {
+            return $ponts;
+        }
+
+        try {
+            $pontRows = DB::connection($connection)
+                ->table('pont_bascule')
+                ->select(['id_pont', 'id_agent', 'gerant'])
+                ->get()
+                ->keyBy(fn ($row) => (int) ($row->id_pont ?? 0));
+
+            $agentIds = $pontRows
+                ->pluck('id_agent')
+                ->map(fn ($id) => (int) $id)
+                ->filter(fn ($id) => $id > 0)
+                ->unique()
+                ->values()
+                ->all();
+
+            $agentsById = [];
+            if ($agentIds !== []) {
+                $agentsById = DB::connection($connection)
+                    ->table('agents')
+                    ->whereIn('id_agent', $agentIds)
+                    ->get(['id_agent', 'nom', 'prenom', 'numero_agent'])
+                    ->keyBy(fn ($row) => (int) ($row->id_agent ?? 0))
+                    ->all();
+            }
+        } catch (\Throwable $e) {
+            return $ponts;
+        }
+
+        return array_map(function (array $pont) use ($pontRows, $agentsById) {
+            $idPont = (int) ($pont['id_pont'] ?? 0);
+            $row = $idPont > 0 ? $pontRows->get($idPont) : null;
+            if (! $row) {
+                return $pont;
+            }
+
+            $idAgent = (int) ($row->id_agent ?? 0);
+            $pont['id_agent'] = $idAgent > 0 ? $idAgent : null;
+
+            if ($idAgent > 0 && isset($agentsById[$idAgent])) {
+                $agent = $agentsById[$idAgent];
+                $nomComplet = trim((string) ($agent->nom ?? '') . ' ' . (string) ($agent->prenom ?? ''));
+                if ($nomComplet !== '') {
+                    $pont['gerant'] = $nomComplet;
+                    $pont['gerant_numero'] = (string) ($agent->numero_agent ?? '');
+                }
+            } elseif (! empty($row->gerant)) {
+                $pont['gerant'] = trim((string) $row->gerant);
+            }
+
+            return $pont;
+        }, $ponts);
     }
 
     private function findPontById(array $ponts, int $idPont): ?array

@@ -9,8 +9,16 @@
     <select name="id_pont" id="commis_pont_{{ $formSuffix }}" class="form-select @error('id_pont') is-invalid @enderror" required>
       <option value="">-- Sélectionner un pont --</option>
       @foreach($ponts as $pont)
+        @php
+          $gerantLabel = trim((string) ($pont['gerant'] ?? ''));
+          $gerantNumero = trim((string) ($pont['gerant_numero'] ?? ''));
+          if ($gerantLabel !== '' && $gerantNumero !== '') {
+            $gerantLabel .= ' (' . $gerantNumero . ')';
+          }
+        @endphp
         <option value="{{ $pont['id_pont'] ?? '' }}"
-          data-gerant="{{ $pont['gerant'] ?? '' }}"
+          data-gerant="{{ $gerantLabel }}"
+          data-gerant-nom="{{ $pont['gerant'] ?? '' }}"
           @selected(old('id_pont', $commi->id_pont ?? '') == ($pont['id_pont'] ?? ''))>
           {{ $pont['nom_pont'] ?? '' }} ({{ $pont['code_pont'] ?? '' }})
         </option>
@@ -38,7 +46,8 @@
 <div class="mb-3">
   <label class="form-label">Gérant du pont</label>
   <input type="text" id="commis_gerant_{{ $formSuffix }}" class="form-control" value="{{ $commi->gerant ?? '' }}" readonly />
-  <small class="text-muted">Sélectionné automatiquement selon le pont.</small>
+  <input type="hidden" name="gerant" id="commis_gerant_nom_{{ $formSuffix }}" value="{{ $commi->gerant ?? '' }}" />
+  <small class="text-muted">Agent Unipalm lié au pont (base v2-unipalm).</small>
 </div>
 
 <div class="row">
@@ -136,9 +145,16 @@ document.addEventListener('DOMContentLoaded', function () {
   var gerantInput = document.getElementById('commis_gerant_{{ $formSuffix }}');
   if (!pontSelect || !gerantInput) return;
 
+  var gerantHidden = document.getElementById('commis_gerant_nom_{{ $formSuffix }}');
+
   function syncGerant() {
     var opt = pontSelect.options[pontSelect.selectedIndex];
-    gerantInput.value = (opt && opt.dataset && opt.dataset.gerant) ? opt.dataset.gerant : '';
+    var label = (opt && opt.dataset && opt.dataset.gerant) ? opt.dataset.gerant : '';
+    var nom = (opt && opt.dataset && opt.dataset.gerantNom) ? opt.dataset.gerantNom : label;
+    gerantInput.value = label;
+    if (gerantHidden) {
+      gerantHidden.value = nom;
+    }
   }
 
   pontSelect.addEventListener('change', syncGerant);
