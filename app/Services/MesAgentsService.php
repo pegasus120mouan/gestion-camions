@@ -840,7 +840,7 @@ class MesAgentsService
         return $ponts;
     }
 
-    private function calculerSoldePont(int $idPont): float
+    public function calculerSoldePont(int $idPont): float
     {
         if ($idPont <= 0) {
             return 0.0;

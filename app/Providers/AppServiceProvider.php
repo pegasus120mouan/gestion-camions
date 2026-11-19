@@ -2,12 +2,16 @@
 
 namespace App\Providers;
 
+use App\Http\Controllers\CommisEspaceController;
+use App\Models\Commis;
 use App\Models\Pesee;
+use App\Models\User;
 use App\Services\AccesPlateforme;
 use App\Services\ChefEquipeContext;
 use App\Services\SoldeChefEquipeService;
 use Carbon\Carbon;
 use Illuminate\Pagination\Paginator;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
@@ -77,6 +81,31 @@ class AppServiceProvider extends ServiceProvider
                 }
             }
 
+            $commisAlertesCount = 0;
+            if ($authProfil === 'commis') {
+                try {
+                    $authUser = Auth::user();
+                    if ($authUser instanceof User) {
+                        $login = mb_strtolower(trim((string) $authUser->login), 'UTF-8');
+                        $commis = Commis::query()
+                            ->where(function ($q) use ($authUser, $login) {
+                                $q->where('user_id', $authUser->id);
+                                if ($login !== '') {
+                                    $q->orWhereRaw('LOWER(TRIM(login)) = ?', [$login]);
+                                }
+                            })
+                            ->first();
+                        if ($commis) {
+                            $commisAlertesCount = app(CommisEspaceController::class)
+                                ->construireAlertes((int) $commis->id_pont)
+                                ->count();
+                        }
+                    }
+                } catch (\Throwable) {
+                    $commisAlertesCount = 0;
+                }
+            }
+
             $view->with([
                 'peseesTodayCount' => $peseesTodayCount,
                 'ticketsEnAttenteCount' => $ticketsEnAttenteCount,
@@ -91,6 +120,7 @@ class AppServiceProvider extends ServiceProvider
                 'peutParametres' => $peutParametres,
                 'peutGererAcces' => $peutGererAcces,
                 'ticketsSyncNecessaire' => $ticketsSyncNecessaire,
+                'commisAlertesCount' => $commisAlertesCount,
             ]);
         });
     }

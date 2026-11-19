@@ -12,6 +12,7 @@ use App\Http\Controllers\PontController;
 use App\Http\Controllers\AgentController;
 use App\Http\Controllers\UtilisateurController;
 use App\Http\Controllers\CommisController;
+use App\Http\Controllers\CommisEspaceController;
 use App\Http\Controllers\FinancementController;
 use App\Http\Controllers\AvanceTransporteurController;
 use App\Http\Controllers\UsineController;
@@ -64,8 +65,17 @@ Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 Route::get('/minio/planteurs/{filename}', [MinioProxyController::class, 'planteurImage'])->name('minio.planteur.image');
 
 Route::middleware('auth')->group(function () {
+    Route::get('/mon-espace', [CommisEspaceController::class, 'index'])->name('commis.espace');
+    Route::post('/mon-espace/parcs/{parc}/approvisionner', [CommisEspaceController::class, 'approvisionner'])->name('commis.parc.approvisionner');
+    Route::get('/mon-espace/historique', [CommisEspaceController::class, 'historique'])->name('commis.historique');
+    Route::get('/mon-espace/alertes', [CommisEspaceController::class, 'alertes'])->name('commis.alertes');
+
     Route::get('/dashboard', function () {
         $authUser = auth()->user();
+        if ($authUser && mb_strtolower((string) ($authUser->role ?? '')) === 'commis') {
+            return redirect()->route('commis.espace');
+        }
+
         $nombreCamions = 0;
         $totalDepenses = 0;
         $nombreTickets = 0;
@@ -332,6 +342,8 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/agents', [AgentController::class, 'index'])->name('agents.index');
     Route::get('/agents/{id_agent}', [AgentController::class, 'show'])->name('agents.show');
+    Route::post('/agents/{id_agent}/caisse/approvisionnement', [AgentController::class, 'storeCaisseApprovisionnement'])->name('agents.caisse.approvisionnement.store');
+    Route::post('/agents/{id_agent}/ponts/approvisionnement', [AgentController::class, 'storePontApprovisionnement'])->name('agents.ponts.approvisionnement.store');
     Route::post('/agents/{id_agent}/prix', [AgentController::class, 'storePrix'])->name('agents.prix.store');
     Route::put('/agents/{id_agent}/prix/{prix_id}', [AgentController::class, 'updatePrix'])->name('agents.prix.update');
     Route::delete('/agents/{id_agent}/prix/{prix_id}', [AgentController::class, 'deletePrix'])->name('agents.prix.delete');

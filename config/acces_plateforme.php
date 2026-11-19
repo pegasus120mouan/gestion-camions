@@ -255,13 +255,10 @@ return [
         ],
         'commis' => [
             'label' => 'Commis de pont',
-            'description' => 'Opérations sur son pont',
+            'description' => 'Espace limité à son pont attribué',
             'couleur' => 'success',
             'permissions' => [
                 'dashboard',
-                'pesage.liste', 'pesage.creer',
-                'fiches.liste', 'fiches.creer', 'fiches.modifier',
-                'tickets.en_attente', 'tickets.valider',
             ],
         ],
         'agent' => [

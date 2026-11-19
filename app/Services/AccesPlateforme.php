@@ -240,6 +240,11 @@ class AccesPlateforme
      */
     public function permissionsPourProfil(string $profilKey): array
     {
+        // Espace strict : le commis n'a que son tableau de bord / mon espace.
+        if ($profilKey === 'commis') {
+            return ['dashboard'];
+        }
+
         $saved = $this->permissionsEnregistrees();
         if (array_key_exists($profilKey, $saved) && is_array($saved[$profilKey])) {
             return array_values(array_unique(array_map('strval', $saved[$profilKey])));

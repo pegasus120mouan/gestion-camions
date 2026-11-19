@@ -3,8 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Models\Commis;
+use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Validation\Rule;
 
 class CommisController extends Controller
 {
@@ -36,6 +40,11 @@ class CommisController extends Controller
         return null;
     }
 
+    private function normalizeLogin(string $login): string
+    {
+        return mb_strtolower(trim($login), 'UTF-8');
+    }
+
     public function index(Request $request)
     {
         $query = Commis::query()->orderBy('nom')->orderBy('prenom');
@@ -49,6 +58,7 @@ class CommisController extends Controller
             $query->where(function ($sub) use ($q) {
                 $sub->where('nom', 'like', "%{$q}%")
                     ->orWhere('prenom', 'like', "%{$q}%")
+                    ->orWhere('login', 'like', "%{$q}%")
                     ->orWhere('contact', 'like', "%{$q}%")
                     ->orWhere('nom_pont', 'like', "%{$q}%")
                     ->orWhere('code_pont', 'like', "%{$q}%")
@@ -77,35 +87,61 @@ class CommisController extends Controller
             'nom' => ['required', 'string', 'max:100'],
             'prenom' => ['required', 'string', 'max:150'],
             'contact' => ['nullable', 'string', 'max:50'],
+            'login' => [
+                'required',
+                'string',
+                'max:100',
+                'alpha_dash',
+                Rule::unique('commis', 'login'),
+                Rule::unique('users', 'login'),
+            ],
             'code_pin' => ['required', 'digits:4'],
             'password' => ['required', 'string', 'min:6', 'confirmed'],
             'avatar' => ['nullable', 'image', 'max:2048'],
+        ], [
+            'login.required' => 'Le login est obligatoire.',
+            'login.unique' => 'Ce login est déjà utilisé.',
+            'login.alpha_dash' => 'Le login ne peut contenir que des lettres, chiffres, tirets et underscores.',
         ]);
 
         $pont = $this->findPontById($this->fetchPonts(), (int) $validated['id_pont']);
-        if (!$pont) {
+        if (! $pont) {
             return back()->withInput()->withErrors(['id_pont' => 'Pont invalide ou indisponible.']);
         }
 
-        $data = [
-            'id_pont' => (int) $validated['id_pont'],
-            'nom_pont' => $pont['nom_pont'] ?? '',
-            'code_pont' => $pont['code_pont'] ?? '',
-            'gerant' => $pont['gerant'] ?? null,
-            'nom' => $validated['nom'],
-            'prenom' => $validated['prenom'],
-            'contact' => $validated['contact'] ?? null,
-            'code_pin' => $validated['code_pin'],
-            'password' => $validated['password'],
-        ];
-
+        $login = $this->normalizeLogin($validated['login']);
+        $avatarPath = 'default.png';
         if ($request->hasFile('avatar')) {
-            $data['avatar'] = $request->file('avatar')->store('avatars/commis', 'public');
-        } else {
-            $data['avatar'] = 'default.png';
+            $avatarPath = $request->file('avatar')->store('avatars/commis', 'public');
         }
 
-        Commis::create($data);
+        DB::transaction(function () use ($validated, $pont, $login, $avatarPath) {
+            $user = User::create([
+                'name' => $validated['nom'],
+                'prenom' => $validated['prenom'],
+                'login' => $login,
+                'contact' => $validated['contact'] ?? null,
+                'password' => Hash::make($validated['password']),
+                'code_pin' => $validated['code_pin'],
+                'avatar' => $avatarPath,
+                'role' => 'commis',
+            ]);
+
+            Commis::create([
+                'id_pont' => (int) $validated['id_pont'],
+                'nom_pont' => $pont['nom_pont'] ?? '',
+                'code_pont' => $pont['code_pont'] ?? '',
+                'gerant' => $pont['gerant'] ?? null,
+                'nom' => $validated['nom'],
+                'prenom' => $validated['prenom'],
+                'contact' => $validated['contact'] ?? null,
+                'login' => $login,
+                'user_id' => $user->id,
+                'code_pin' => $validated['code_pin'],
+                'password' => $validated['password'],
+                'avatar' => $avatarPath,
+            ]);
+        });
 
         return redirect()->route('commis.index')->with('success', 'Commis créé avec succès.');
     }
@@ -117,44 +153,103 @@ class CommisController extends Controller
             'nom' => ['required', 'string', 'max:100'],
             'prenom' => ['required', 'string', 'max:150'],
             'contact' => ['nullable', 'string', 'max:50'],
+            'login' => [
+                'required',
+                'string',
+                'max:100',
+                'alpha_dash',
+                Rule::unique('commis', 'login')->ignore($commi->id),
+                Rule::unique('users', 'login')->ignore($commi->user_id),
+            ],
             'code_pin' => ['nullable', 'digits:4'],
             'password' => ['nullable', 'string', 'min:6', 'confirmed'],
             'avatar' => ['nullable', 'image', 'max:2048'],
+        ], [
+            'login.required' => 'Le login est obligatoire.',
+            'login.unique' => 'Ce login est déjà utilisé.',
+            'login.alpha_dash' => 'Le login ne peut contenir que des lettres, chiffres, tirets et underscores.',
         ]);
 
         $pont = $this->findPontById($this->fetchPonts(), (int) $validated['id_pont']);
-        if (!$pont) {
+        if (! $pont) {
             return back()->withInput()->withErrors(['id_pont' => 'Pont invalide ou indisponible.']);
         }
 
-        $commi->id_pont = (int) $validated['id_pont'];
-        $commi->nom_pont = $pont['nom_pont'] ?? '';
-        $commi->code_pont = $pont['code_pont'] ?? '';
-        $commi->gerant = $pont['gerant'] ?? null;
-        $commi->nom = $validated['nom'];
-        $commi->prenom = $validated['prenom'];
-        $commi->contact = $validated['contact'] ?? null;
+        $login = $this->normalizeLogin($validated['login']);
 
-        if (!empty($validated['code_pin'])) {
-            $commi->code_pin = $validated['code_pin'];
-        }
+        DB::transaction(function () use ($request, $validated, $pont, $commi, $login) {
+            $commi->id_pont = (int) $validated['id_pont'];
+            $commi->nom_pont = $pont['nom_pont'] ?? '';
+            $commi->code_pont = $pont['code_pont'] ?? '';
+            $commi->gerant = $pont['gerant'] ?? null;
+            $commi->nom = $validated['nom'];
+            $commi->prenom = $validated['prenom'];
+            $commi->contact = $validated['contact'] ?? null;
+            $commi->login = $login;
 
-        if (!empty($validated['password'])) {
-            $commi->password = $validated['password'];
-        }
+            if (! empty($validated['code_pin'])) {
+                $commi->code_pin = $validated['code_pin'];
+            }
 
-        if ($request->hasFile('avatar')) {
-            $commi->avatar = $request->file('avatar')->store('avatars/commis', 'public');
-        }
+            if (! empty($validated['password'])) {
+                $commi->password = $validated['password'];
+            }
 
-        $commi->save();
+            if ($request->hasFile('avatar')) {
+                $commi->avatar = $request->file('avatar')->store('avatars/commis', 'public');
+            }
+
+            $user = $commi->user_id ? User::query()->find($commi->user_id) : null;
+            if (! $user) {
+                $user = User::query()
+                    ->where('role', 'commis')
+                    ->whereRaw('LOWER(TRIM(login)) = ?', [$login])
+                    ->first();
+            }
+
+            if (! $user) {
+                $user = User::create([
+                    'name' => $validated['nom'],
+                    'prenom' => $validated['prenom'],
+                    'login' => $login,
+                    'contact' => $validated['contact'] ?? null,
+                    'password' => Hash::make($validated['password'] ?: 'changeme'),
+                    'code_pin' => $validated['code_pin'] ?? '0000',
+                    'avatar' => $commi->avatar,
+                    'role' => 'commis',
+                ]);
+            } else {
+                $user->name = $validated['nom'];
+                $user->prenom = $validated['prenom'];
+                $user->login = $login;
+                $user->contact = $validated['contact'] ?? null;
+                $user->role = 'commis';
+                $user->avatar = $commi->avatar;
+                if (! empty($validated['password'])) {
+                    $user->password = Hash::make($validated['password']);
+                }
+                if (! empty($validated['code_pin'])) {
+                    $user->code_pin = $validated['code_pin'];
+                }
+                $user->save();
+            }
+
+            $commi->user_id = $user->id;
+            $commi->save();
+        });
 
         return redirect()->route('commis.index')->with('success', 'Commis modifié avec succès.');
     }
 
     public function destroy(Commis $commi)
     {
-        $commi->delete();
+        DB::transaction(function () use ($commi) {
+            $userId = $commi->user_id;
+            $commi->delete();
+            if ($userId) {
+                User::query()->where('id', $userId)->where('role', 'commis')->delete();
+            }
+        });
 
         return redirect()->route('commis.index')->with('success', 'Commis supprimé avec succès.');
     }

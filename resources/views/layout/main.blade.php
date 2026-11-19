@@ -83,55 +83,42 @@
 
           <ul class="menu-inner py-1">
             <!-- Dashboards -->
+            @if(($authProfil ?? '') === 'commis')
+            <li class="menu-item {{ request()->routeIs('commis.espace') ? 'active' : '' }}">
+              <a href="{{ route('commis.espace') }}" class="menu-link">
+                <i class="menu-icon tf-icons bx bx-home-smile" style="color: #7367f0;"></i>
+                <div class="text-truncate">Mon espace</div>
+              </a>
+            </li>
+            <li class="menu-item {{ request()->routeIs('commis.historique') ? 'active' : '' }}">
+              <a href="{{ route('commis.historique') }}" class="menu-link">
+                <i class="menu-icon tf-icons bx bx-history" style="color: #28c76f;"></i>
+                <div class="text-truncate">Historique</div>
+              </a>
+            </li>
+            <li class="menu-item {{ request()->routeIs('commis.alertes') ? 'active' : '' }}">
+              <a href="{{ route('commis.alertes') }}" class="menu-link">
+                <i class="menu-icon tf-icons bx bx-bell" style="color: #ff9f43;"></i>
+                <div class="text-truncate">Alertes</div>
+                @if(!empty($commisAlertesCount))
+                  <div class="badge rounded-pill bg-danger ms-auto">{{ $commisAlertesCount }}</div>
+                @endif
+              </a>
+            </li>
+            @else
             @peut('dashboard')
-            <li class="menu-item active open">
+            <li class="menu-item {{ request()->routeIs('dashboard') ? 'active open' : '' }}">
               <a href="javascript:void(0);" class="menu-link menu-toggle">
                 <i class="menu-icon tf-icons bx bx-home-smile" style="color: #7367f0;"></i>
                 <div class="text-truncate" data-i18n="Dashboards">Tableau de bord</div>
 
               </a>
               <ul class="menu-sub">
-               <li class="menu-item active">
+               <li class="menu-item {{ request()->routeIs('dashboard') ? 'active' : '' }}">
                   <a href="{{ route('dashboard') }}" class="menu-link">
                     <div class="text-truncate" data-i18n="Analytics">Analytics</div>
                   </a>
                 </li>
-              <!--   <li class="menu-item">
-                  <a
-                    href="https://demos.themeselection.com/sneat-bootstrap-html-admin-template/html/vertical-menu-template/dashboards-crm.html"
-                    target="_blank"
-                    class="menu-link">
-                    <div class="text-truncate" data-i18n="CRM">CRM</div>
-                    <div class="badge rounded-pill bg-label-primary text-uppercase fs-tiny ms-auto">Pro</div>
-                  </a>
-                </li>
-                <li class="menu-item">
-                  <a
-                    href="https://demos.themeselection.com/sneat-bootstrap-html-admin-template/html/vertical-menu-template/app-ecommerce-dashboard.html"
-                    target="_blank"
-                    class="menu-link">
-                    <div class="text-truncate" data-i18n="eCommerce">eCommerce</div>
-                    <div class="badge rounded-pill bg-label-primary text-uppercase fs-tiny ms-auto">Pro</div>
-                  </a>
-                </li>
-                <li class="menu-item">
-                  <a
-                    href="https://demos.themeselection.com/sneat-bootstrap-html-admin-template/html/vertical-menu-template/app-logistics-dashboard.html"
-                    target="_blank"
-                    class="menu-link">
-                    <div class="text-truncate" data-i18n="Logistics">Logistics</div>
-                    <div class="badge rounded-pill bg-label-primary text-uppercase fs-tiny ms-auto">Pro</div>
-                  </a>
-                </li>
-                <li class="menu-item">
-                  <a
-                    href="https://demos.themeselection.com/sneat-bootstrap-html-admin-template/html/vertical-menu-template/app-academy-dashboard.html"
-                    target="_blank"
-                    class="menu-link">
-                    <div class="text-truncate" data-i18n="Academy">Academy</div>
-                    <div class="badge rounded-pill bg-label-primary text-uppercase fs-tiny ms-auto">Pro</div>
-                  </a>
-                </li>-->
               </ul>
             </li>
             @endpeut
@@ -1553,6 +1540,7 @@
                 <div class="text-truncate" data-i18n="Documentation">Documentation</div>
               </a>
             </li>-->
+            @endif
           </ul>
         </aside>
         <!-- / Menu -->
@@ -1585,6 +1573,7 @@
               <!-- /Search -->
 
               <ul class="navbar-nav flex-row align-items-center ms-md-auto">
+                @if(($authProfil ?? '') !== 'commis')
                 <li class="nav-item lh-1 me-4">
                   <a
                     href="{{ route('tickets.index', ['statut' => 'en_attente']) }}"
@@ -1595,6 +1584,7 @@
                     <span class="badge bg-danger rounded-pill">{{ $ticketsEnAttenteCount ?? 0 }}</span>
                   </a>
                 </li>
+                @endif
 
                 <!-- User -->
                 <li class="nav-item navbar-dropdown dropdown-user dropdown">
@@ -1670,13 +1660,15 @@
           <!-- / Navbar -->
 
           <!-- Statistiques fiches de sortie (visible sur toutes les pages sauf dashboards) -->
-          @if(!request()->routeIs('dashboard') && !request()->routeIs('dashboard.*') && !request()->routeIs('home'))
+          @if(($authProfil ?? '') !== 'commis' && !request()->routeIs('dashboard') && !request()->routeIs('dashboard.*') && !request()->routeIs('home') && !request()->routeIs('commis.*'))
             <div class="container-xxl container-p-y pb-0">
               @include('partials.fiches_sortie_stats')
             </div>
           @endif
 
-          @include('partials.solde_chef_equipe_banner')
+          @if(($authProfil ?? '') !== 'commis')
+            @include('partials.solde_chef_equipe_banner')
+          @endif
 
           <!-- Content wrapper -->
             @yield('content')

@@ -19,6 +19,11 @@ class AuthController extends Controller
             return redirect()->route('dashboard');
         }
 
+        $user = Auth::user();
+        if ($user instanceof User && mb_strtolower((string) $user->role) === 'commis') {
+            return redirect()->route('commis.espace');
+        }
+
         return view('login');
     }
 
@@ -45,7 +50,11 @@ class AuthController extends Controller
             return redirect()->intended('/dashboard');
         }
 
-        $gestionnaire = $this->attemptGestionnaire($credentials['login'], $credentials['password']);
+        $gestionnaire = $this->attemptUserByRoles(
+            $credentials['login'],
+            $credentials['password'],
+            ['gestionnaire']
+        );
         if ($gestionnaire) {
             $this->connecterCommeChefPgf($request, $authService, $chefSession);
             $request->session()->regenerate();
@@ -53,6 +62,19 @@ class AuthController extends Controller
             $acces->memoriserProfil($request, 'gestionnaire');
 
             return redirect()->intended('/dashboard');
+        }
+
+        $commis = $this->attemptUserByRoles(
+            $credentials['login'],
+            $credentials['password'],
+            ['commis']
+        );
+        if ($commis) {
+            $request->session()->regenerate();
+            Auth::login($commis, (bool) ($credentials['remember'] ?? false));
+            $acces->memoriserProfil($request, 'commis');
+
+            return redirect()->intended(route('commis.espace'));
         }
 
         $chef = $authService->attempt($credentials['login'], $credentials['password']);
@@ -71,10 +93,13 @@ class AuthController extends Controller
         return redirect()->intended('/dashboard');
     }
 
-    private function attemptGestionnaire(string $login, string $password): ?User
+    /**
+     * @param  list<string>  $roles
+     */
+    private function attemptUserByRoles(string $login, string $password, array $roles): ?User
     {
         $user = User::query()
-            ->where('role', 'gestionnaire')
+            ->whereIn('role', $roles)
             ->whereRaw('LOWER(TRIM(login)) = ?', [mb_strtolower(trim($login))])
             ->first();
 

@@ -60,13 +60,25 @@
   </div>
 </div>
 
-<div class="mb-3">
-  <label class="form-label">Contact</label>
-  <input type="text" name="contact" class="form-control @error('contact') is-invalid @enderror"
-    value="{{ old('contact', $commi->contact ?? '') }}" placeholder="Numéro de téléphone" />
-  @error('contact')
-    <div class="invalid-feedback">{{ $message }}</div>
-  @enderror
+<div class="row">
+  <div class="col-md-6 mb-3">
+    <label class="form-label">Contact</label>
+    <input type="text" name="contact" class="form-control @error('contact') is-invalid @enderror"
+      value="{{ old('contact', $commi->contact ?? '') }}" placeholder="Numéro de téléphone" />
+    @error('contact')
+      <div class="invalid-feedback">{{ $message }}</div>
+    @enderror
+  </div>
+  <div class="col-md-6 mb-3">
+    <label class="form-label">Login <span class="text-danger">*</span></label>
+    <input type="text" name="login" class="form-control @error('login') is-invalid @enderror"
+      value="{{ old('login', $commi->login ?? '') }}" required autocomplete="username"
+      placeholder="Identifiant de connexion" />
+    <small class="text-muted">Sera utilisé pour se connecter à son espace pont.</small>
+    @error('login')
+      <div class="invalid-feedback">{{ $message }}</div>
+    @enderror
+  </div>
 </div>
 
 <div class="row">

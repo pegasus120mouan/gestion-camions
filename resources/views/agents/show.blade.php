@@ -41,6 +41,71 @@
       </div>
     @endif
 
+    @php $soldeCaisseAgent = (float) ($caisseStats['solde'] ?? 0); @endphp
+    <div class="card border-0 text-white shadow-sm mb-3" style="background-color: #0d6efd;">
+      <div class="card-body text-center py-4 px-4">
+        <div class="small opacity-75 text-uppercase mb-1">Montant actuel de la caisse</div>
+        <div class="fw-bold display-6 mb-0">
+          {{ number_format($soldeCaisseAgent, 0, ',', ' ') }} FCFA
+        </div>
+      </div>
+    </div>
+
+    <div class="d-flex flex-wrap gap-2 mb-3">
+      <button type="button" class="btn btn-success" data-bs-toggle="modal" data-bs-target="#modalCaisseAgentAppro">
+        <i class="bx bx-plus-circle me-1"></i>Provisionner la caisse
+      </button>
+      <span class="align-self-center text-muted small">
+        Entrées : {{ number_format((float) ($caisseStats['montant_appro'] ?? 0), 0, ',', ' ') }} FCFA
+        · Sorties : {{ number_format((float) ($caisseStats['montant_paiements'] ?? 0), 0, ',', ' ') }} FCFA
+      </span>
+    </div>
+
+    <div class="card mb-4">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <span><i class="bx bx-history me-1"></i>Historique des mouvements de caisse</span>
+        <span class="text-muted small">{{ ($caisseMouvements ?? collect())->count() }} affiché(s)</span>
+      </div>
+      <div class="table-responsive border-0" style="max-height: 400px; overflow-y: auto;">
+        <table class="table table-sm mb-0 align-middle">
+          <thead class="sticky-top bg-white" style="z-index: 1;">
+            <tr>
+              <th>Date</th>
+              <th>Type</th>
+              <th class="text-end">Montant</th>
+              <th>Origine</th>
+              <th>Motif</th>
+              <th class="text-end">Solde après</th>
+            </tr>
+          </thead>
+          <tbody>
+            @forelse($caisseMouvements ?? [] as $mvt)
+              <tr>
+                <td>{{ $mvt->date_mouvement?->format('d/m/Y H:i') ?? '—' }}</td>
+                <td>
+                  @if($mvt->isApprovisionnement())
+                    <span class="badge bg-label-success">Approvisionnement</span>
+                  @else
+                    <span class="badge bg-label-danger">Paiement</span>
+                  @endif
+                </td>
+                <td class="text-end fw-semibold {{ $mvt->isApprovisionnement() ? 'text-success' : 'text-danger' }}">
+                  {{ $mvt->isApprovisionnement() ? '+' : '-' }}{{ number_format((float) $mvt->montant, 0, ',', ' ') }}
+                </td>
+                <td>{{ $mvt->source ?: '—' }}</td>
+                <td>{{ $mvt->motifs ?: '—' }}</td>
+                <td class="text-end">{{ number_format((float) $mvt->solde_apres, 0, ',', ' ') }}</td>
+              </tr>
+            @empty
+              <tr>
+                <td colspan="6" class="text-center text-muted py-3">Aucun mouvement de caisse pour cet agent.</td>
+              </tr>
+            @endforelse
+          </tbody>
+        </table>
+      </div>
+    </div>
+
     <div class="row">
       <div class="col-md-4">
         <div class="card mb-4">
@@ -93,9 +158,9 @@
           <div class="card-body p-0">
             @forelse($mesPonts ?? [] as $pont)
               @php $soldePont = (float) ($pont['solde'] ?? 0); @endphp
-              <a href="{{ route('ponts.stock', ['id_pont' => $pont['id']]) }}"
-                 class="d-flex align-items-center justify-content-between px-3 py-3 text-decoration-none border-bottom">
-                <div class="me-2">
+              <div class="d-flex align-items-center justify-content-between px-3 py-3 border-bottom gap-2">
+                <a href="{{ route('ponts.stock', ['id_pont' => $pont['id']]) }}"
+                   class="text-decoration-none flex-grow-1 me-1">
                   <div class="fw-semibold text-body">{{ $pont['nom'] }}</div>
                   @if(!empty($pont['code']))
                     <small class="text-muted">{{ $pont['code'] }}</small>
@@ -109,16 +174,25 @@
                       <span class="text-muted">0 FCFA</span>
                     @endif
                   </div>
-                </div>
+                </a>
                 <div class="text-end flex-shrink-0">
                   @if(!empty($pont['gerable']))
-                    <span class="badge bg-label-success">Gérable</span>
+                    <span class="badge bg-label-success d-block mb-1">Gérable</span>
                   @else
-                    <span class="badge bg-label-secondary">Non gérable</span>
+                    <span class="badge bg-label-secondary d-block mb-1">Non gérable</span>
                   @endif
-                  <i class="bx bx-chevron-right text-muted ms-1"></i>
+                  <button type="button"
+                          class="btn btn-sm btn-outline-success btn-appro-pont"
+                          data-bs-toggle="modal"
+                          data-bs-target="#modalApproPontAgent"
+                          data-pont-id="{{ $pont['id'] }}"
+                          data-pont-nom="{{ $pont['nom'] }}"
+                          data-pont-code="{{ $pont['code'] ?? '' }}"
+                          title="Approvisionner ce pont">
+                    <i class="bx bx-plus-circle"></i>
+                  </button>
                 </div>
-              </a>
+              </div>
             @empty
               <div class="p-3 text-muted text-center">Aucun pont associé à cet agent.</div>
             @endforelse
@@ -203,6 +277,124 @@
           </div>
         @endif
       </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="modalCaisseAgentAppro" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <form method="POST" action="{{ route('agents.caisse.approvisionnement.store', ['id_agent' => $agent['id_agent']]) }}" id="formCaisseAgentAppro">
+        @csrf
+        <div class="modal-header">
+          <h5 class="modal-title">Provisionner la caisse</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <div class="mb-3">
+            <label class="form-label">Montant <span class="text-danger">*</span></label>
+            <div class="input-group">
+              <input type="text" name="montant" id="caisseAgentMontant" class="form-control @error('montant') is-invalid @enderror"
+                inputmode="numeric" autocomplete="off" placeholder="Ex : 500 000" required
+                value="{{ old('montant') }}">
+              <span class="input-group-text">FCFA</span>
+            </div>
+            @error('montant')
+              <div class="invalid-feedback d-block">{{ $message }}</div>
+            @enderror
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Origine / source</label>
+            <input type="text" name="source" class="form-control" placeholder="Ex : SIB, Espèces…"
+              value="{{ old('source') }}">
+          </div>
+          <div class="mb-0">
+            <label class="form-label">Motif</label>
+            <input type="text" name="motifs" class="form-control"
+              placeholder="Approvisionnement de la caisse agent"
+              value="{{ old('motifs', 'Approvisionnement de la caisse agent') }}">
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
+          <button type="submit" class="btn btn-success">Enregistrer</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="modalApproPontAgent" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <form method="POST" action="{{ route('agents.ponts.approvisionnement.store', ['id_agent' => $agent['id_agent']]) }}" id="formApproPontAgent">
+        @csrf
+        <input type="hidden" name="pont_id" id="approPontId" value="{{ old('pont_id') }}">
+        <div class="modal-header bg-success text-white">
+          <h5 class="modal-title text-white"><i class="bx bx-wallet me-1"></i>Approvisionner un pont</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <div class="alert alert-info py-2">
+            <div class="fw-semibold" id="approPontNomLabel">—</div>
+            <small class="text-muted" id="approPontCodeLabel"></small>
+            <div class="small mt-1">
+              Disponible en caisse agent :
+              <strong>{{ number_format((float) ($caisseStats['solde'] ?? 0), 0, ',', ' ') }} FCFA</strong>
+            </div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Montant <span class="text-danger">*</span></label>
+            <div class="input-group">
+              <input type="text" name="montant" id="approPontMontant" class="form-control"
+                inputmode="numeric" autocomplete="off" placeholder="Ex : 500 000" required
+                value="{{ old('montant') }}">
+              <span class="input-group-text">FCFA</span>
+            </div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Date <span class="text-danger">*</span></label>
+            <input type="date" name="date_approvisionnement" class="form-control" required
+              value="{{ old('date_approvisionnement', date('Y-m-d')) }}">
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Mode de paiement</label>
+            <select name="mode_paiement" id="approPontMode" class="form-select">
+              <option value="">-- Sélectionner --</option>
+              <option value="Espèces" @selected(old('mode_paiement') === 'Espèces')>Espèces</option>
+              <option value="Banque" @selected(old('mode_paiement') === 'Banque')>Banque (Virement)</option>
+              <option value="Chèque" @selected(old('mode_paiement') === 'Chèque')>Chèque</option>
+              <option value="Mobile Money" @selected(old('mode_paiement') === 'Mobile Money')>Mobile Money</option>
+            </select>
+          </div>
+          <div class="mb-3" id="approPontBanqueField" style="display:none;">
+            <label class="form-label">Nom de la banque</label>
+            <input type="text" name="nom_banque" class="form-control" value="{{ old('nom_banque') }}" placeholder="Ex: SGBCI, BICICI…">
+          </div>
+          <div class="mb-3" id="approPontChequeField" style="display:none;">
+            <label class="form-label">Numéro du chèque</label>
+            <input type="text" name="numero_cheque" class="form-control" value="{{ old('numero_cheque') }}">
+          </div>
+          <div class="mb-3" id="approPontMobileField" style="display:none;">
+            <label class="form-label">Opérateur</label>
+            <select name="operateur" class="form-select">
+              <option value="">-- Sélectionner --</option>
+              <option value="Orange Money" @selected(old('operateur') === 'Orange Money')>Orange Money</option>
+              <option value="MTN Mobile Money" @selected(old('operateur') === 'MTN Mobile Money')>MTN Mobile Money</option>
+              <option value="Moov Money" @selected(old('operateur') === 'Moov Money')>Moov Money</option>
+              <option value="Wave" @selected(old('operateur') === 'Wave')>Wave</option>
+            </select>
+          </div>
+          <div class="mb-0">
+            <label class="form-label">Référence</label>
+            <input type="text" name="reference" class="form-control" value="{{ old('reference') }}" placeholder="N° de transaction…">
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Annuler</button>
+          <button type="submit" class="btn btn-success"><i class="bx bx-save me-1"></i>Approvisionner</button>
+        </div>
+      </form>
     </div>
   </div>
 </div>
@@ -367,6 +559,87 @@ function toggleProduitTable(tableId, button) {
 
 document.addEventListener('DOMContentLoaded', function() {
   initPrixTableFiltres();
+
+  var caisseInput = document.getElementById('caisseAgentMontant');
+  var caisseForm = document.getElementById('formCaisseAgentAppro');
+  function formatMontantCaisse(v) {
+    var digits = String(v || '').replace(/\D/g, '');
+    if (!digits) return '';
+    return digits.replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+  }
+  if (caisseInput) {
+    caisseInput.value = formatMontantCaisse(caisseInput.value);
+    caisseInput.addEventListener('input', function () {
+      caisseInput.value = formatMontantCaisse(caisseInput.value);
+    });
+  }
+  if (caisseForm && caisseInput) {
+    caisseForm.addEventListener('submit', function () {
+      caisseInput.value = String(caisseInput.value || '').replace(/\D/g, '');
+    });
+  }
+  @if($errors->has('montant') && !session('open_pont_appro_modal'))
+    var caisseModal = document.getElementById('modalCaisseAgentAppro');
+    if (caisseModal) new bootstrap.Modal(caisseModal).show();
+  @endif
+
+  var pontApproModal = document.getElementById('modalApproPontAgent');
+  var pontApproForm = document.getElementById('formApproPontAgent');
+  var pontApproMontant = document.getElementById('approPontMontant');
+  var pontApproId = document.getElementById('approPontId');
+  var pontApproNom = document.getElementById('approPontNomLabel');
+  var pontApproCode = document.getElementById('approPontCodeLabel');
+  var pontApproMode = document.getElementById('approPontMode');
+
+  function toggleApproPontFields() {
+    var mode = pontApproMode ? pontApproMode.value : '';
+    var banque = document.getElementById('approPontBanqueField');
+    var cheque = document.getElementById('approPontChequeField');
+    var mobile = document.getElementById('approPontMobileField');
+    if (banque) banque.style.display = mode === 'Banque' ? '' : 'none';
+    if (cheque) cheque.style.display = mode === 'Chèque' ? '' : 'none';
+    if (mobile) mobile.style.display = mode === 'Mobile Money' ? '' : 'none';
+  }
+
+  function remplirApproPontModal(btn) {
+    if (!btn) return;
+    if (pontApproId) pontApproId.value = btn.dataset.pontId || '';
+    if (pontApproNom) pontApproNom.textContent = btn.dataset.pontNom || 'Pont';
+    if (pontApproCode) pontApproCode.textContent = btn.dataset.pontCode || '';
+  }
+
+  document.querySelectorAll('.btn-appro-pont').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      remplirApproPontModal(btn);
+    });
+  });
+
+  if (pontApproMode) {
+    pontApproMode.addEventListener('change', toggleApproPontFields);
+    toggleApproPontFields();
+  }
+
+  if (pontApproMontant) {
+    pontApproMontant.value = formatMontantCaisse(pontApproMontant.value);
+    pontApproMontant.addEventListener('input', function () {
+      pontApproMontant.value = formatMontantCaisse(pontApproMontant.value);
+    });
+  }
+  if (pontApproForm && pontApproMontant) {
+    pontApproForm.addEventListener('submit', function () {
+      pontApproMontant.value = String(pontApproMontant.value || '').replace(/\D/g, '');
+    });
+  }
+
+  @if(session('open_pont_appro_modal'))
+    if (pontApproModal) {
+      var openId = @json((string) session('open_pont_appro_modal'));
+      var openBtn = document.querySelector('.btn-appro-pont[data-pont-id="' + openId + '"]');
+      remplirApproPontModal(openBtn);
+      if (!openBtn && pontApproId) pontApproId.value = openId;
+      new bootstrap.Modal(pontApproModal).show();
+    }
+  @endif
 
   var form = document.getElementById('formAddPrix');
   if (!form) return;

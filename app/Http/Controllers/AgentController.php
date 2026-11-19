@@ -2,14 +2,22 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Approvisionnement;
 use App\Models\PrixAgent;
 use App\Models\Produit;
+use App\Models\User;
+use App\Services\CaisseAgentService;
 use App\Services\ChefEquipeContext;
+use App\Services\ChefEquipeSession;
 use App\Services\MesAgentsService;
 use App\Services\UsinesParProduitService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
+use InvalidArgumentException;
 
 class AgentController extends Controller
 {
@@ -17,6 +25,7 @@ class AgentController extends Controller
         private UsinesParProduitService $usinesParProduitService,
         private MesAgentsService $mesAgentsService,
         private ChefEquipeContext $chefContext,
+        private CaisseAgentService $caisseAgentService,
     ) {}
 
     /**
@@ -269,6 +278,8 @@ class AgentController extends Controller
             'agent' => $agent,
             'horsPgf' => $horsPgf,
             'mesPonts' => $mesPonts,
+            'caisseStats' => $this->caisseAgentService->stats($id_agent),
+            'caisseMouvements' => $this->caisseAgentService->derniersMouvements($id_agent, 50),
             'produits' => $produits,
             'usinesParProduit' => $usinesParProduit,
             'codesTransporteurs' => $codesTransporteurs,
@@ -279,6 +290,199 @@ class AgentController extends Controller
             'prixTransporteur' => $prixTransporteur,
             'prixPgf' => $prixPgf,
             'prixAutreCamion' => $prixAutreCamion,
+        ]);
+    }
+
+    public function storeCaisseApprovisionnement(Request $request, int $id_agent, ChefEquipeSession $chefSession)
+    {
+        $agent = $this->mesAgentsService->findAgentById($id_agent);
+        if (! $agent) {
+            return redirect()
+                ->route('agents.index')
+                ->withErrors(['error' => 'Agent non trouvé.']);
+        }
+
+        $request->merge([
+            'montant' => preg_replace('/\s+/u', '', (string) $request->input('montant', '')),
+        ]);
+
+        $validated = $request->validate([
+            'montant' => ['required', 'numeric', 'min:1'],
+            'source' => ['nullable', 'string', 'max:150'],
+            'motifs' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        try {
+            $this->caisseAgentService->createApprovisionnement(
+                $id_agent,
+                (float) $validated['montant'],
+                trim((string) ($validated['source'] ?? '')),
+                $this->resolveCaisseUser($request, $chefSession),
+                $validated['motifs'] ?? null,
+                [
+                    'numero_agent' => $agent['numero_agent'] ?? null,
+                    'nom_agent' => $agent['nom_complet'] ?? null,
+                ]
+            );
+        } catch (InvalidArgumentException $e) {
+            return redirect()
+                ->route('agents.show', ['id_agent' => $id_agent])
+                ->withErrors(['error' => $e->getMessage()])
+                ->withInput();
+        }
+
+        return redirect()
+            ->route('agents.show', ['id_agent' => $id_agent])
+            ->with(
+                'success',
+                'Caisse provisionnée de '.number_format((float) $validated['montant'], 0, ',', ' ').' FCFA.'
+            );
+    }
+
+    public function storePontApprovisionnement(Request $request, int $id_agent, ChefEquipeSession $chefSession)
+    {
+        $agent = $this->mesAgentsService->findAgentById($id_agent);
+        if (! $agent) {
+            return redirect()
+                ->route('agents.index')
+                ->withErrors(['error' => 'Agent non trouvé.']);
+        }
+
+        $request->merge([
+            'montant' => preg_replace('/\s+/u', '', (string) $request->input('montant', '')),
+        ]);
+
+        $validated = $request->validate([
+            'pont_id' => ['required', 'integer'],
+            'montant' => ['required', 'numeric', 'min:1'],
+            'date_approvisionnement' => ['required', 'date'],
+            'mode_paiement' => ['nullable', 'string', 'max:50'],
+            'nom_banque' => ['nullable', 'string', 'max:100'],
+            'numero_cheque' => ['nullable', 'string', 'max:50'],
+            'operateur' => ['nullable', 'string', 'max:50'],
+            'reference' => ['nullable', 'string', 'max:100'],
+        ]);
+
+        $mesPonts = $this->mesAgentsService->pontsPourAgent(
+            $id_agent,
+            (string) ($agent['nom_complet'] ?? '')
+        );
+        $pont = collect($mesPonts)->first(
+            fn (array $p) => (int) ($p['id'] ?? 0) === (int) $validated['pont_id']
+        );
+
+        if (! $pont) {
+            return redirect()
+                ->route('agents.show', ['id_agent' => $id_agent])
+                ->withErrors(['error' => 'Ce pont n\'appartient pas à cet agent.'])
+                ->withInput();
+        }
+
+        $montant = (float) $validated['montant'];
+        $user = $this->resolveCaisseUser($request, $chefSession);
+        $agentMeta = [
+            'numero_agent' => $agent['numero_agent'] ?? null,
+            'nom_agent' => $agent['nom_complet'] ?? null,
+        ];
+
+        try {
+            DB::transaction(function () use ($id_agent, $validated, $montant, $pont, $user, $agentMeta) {
+                Approvisionnement::create([
+                    'pont_id' => (int) $validated['pont_id'],
+                    'nom_pont' => $pont['nom'] ?? null,
+                    'code_pont' => $pont['code'] ?? null,
+                    'montant' => $montant,
+                    'date_approvisionnement' => $validated['date_approvisionnement'],
+                    'mode_paiement' => $validated['mode_paiement'] ?? null,
+                    'nom_banque' => $validated['nom_banque'] ?? null,
+                    'numero_cheque' => $validated['numero_cheque'] ?? null,
+                    'operateur' => $validated['operateur'] ?? null,
+                    'reference' => $validated['reference'] ?? null,
+                    'user_id' => $user?->id,
+                ]);
+
+                $this->caisseAgentService->debiter(
+                    $id_agent,
+                    $montant,
+                    sprintf(
+                        'Approvisionnement pont %s (%s)',
+                        $pont['nom'] ?? ('#'.$validated['pont_id']),
+                        $pont['code'] ?? ''
+                    ),
+                    $user,
+                    'Pont: '.($pont['nom'] ?? $validated['pont_id']),
+                    $agentMeta
+                );
+            });
+        } catch (InvalidArgumentException $e) {
+            return redirect()
+                ->route('agents.show', ['id_agent' => $id_agent])
+                ->withErrors(['error' => $e->getMessage()])
+                ->withInput()
+                ->with('open_pont_appro_modal', (int) $validated['pont_id']);
+        }
+
+        return redirect()
+            ->route('agents.show', ['id_agent' => $id_agent])
+            ->with(
+                'success',
+                sprintf(
+                    'Pont %s approvisionné de %s FCFA (débité de la caisse agent).',
+                    $pont['nom'] ?? '',
+                    number_format($montant, 0, ',', ' ')
+                )
+            );
+    }
+
+    private function resolveCaisseUser(Request $request, ChefEquipeSession $chefSession): ?User
+    {
+        $user = $request->user();
+        if ($user instanceof User) {
+            return $user;
+        }
+
+        $chef = $chefSession->chef($request);
+        if (! $chef) {
+            return null;
+        }
+
+        $idChef = (int) ($chef['id_chef'] ?? 0);
+        $login = trim((string) ($chef['login'] ?? ''));
+
+        $userQuery = User::query();
+        if ($idChef > 0) {
+            $userQuery->where('id_chef', $idChef);
+        }
+        if ($login !== '') {
+            $userQuery->when(
+                $idChef > 0,
+                fn ($q) => $q->orWhere('login', $login),
+                fn ($q) => $q->where('login', $login),
+            );
+        }
+
+        $existing = $userQuery->first();
+        if ($existing) {
+            return $existing;
+        }
+
+        if ($idChef <= 0 && $login === '') {
+            return null;
+        }
+
+        $loginToUse = $login !== '' ? $login : 'chef-'.$idChef;
+        if (User::query()->where('login', $loginToUse)->exists()) {
+            $loginToUse = 'chef-'.$idChef.'-'.Str::lower(Str::random(4));
+        }
+
+        return User::create([
+            'name' => (string) ($chef['nom'] ?? 'Chef'),
+            'prenom' => $chef['prenoms'] ?? null,
+            'login' => $loginToUse,
+            'id_chef' => $idChef > 0 ? $idChef : null,
+            'chef_equipe_token' => (string) ($chef['token'] ?? ''),
+            'password' => Hash::make(Str::random(32)),
+            'role' => 'agent',
         ]);
     }
 

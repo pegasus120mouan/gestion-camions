@@ -43,7 +43,7 @@
           </div>
           <div class="col-md-5">
             <label class="form-label">Recherche</label>
-            <input type="text" name="q" class="form-control" value="{{ request('q') }}" placeholder="Nom, prénom, contact, pont, gérant..." />
+            <input type="text" name="q" class="form-control" value="{{ request('q') }}" placeholder="Nom, prénom, login, contact, pont, gérant..." />
           </div>
           <div class="col-md-3 d-flex gap-2">
             <button type="submit" class="btn btn-primary">Filtrer</button>
@@ -61,6 +61,7 @@
               <th>Avatar</th>
               <th>Nom</th>
               <th>Prénom</th>
+              <th>Login</th>
               <th>Contact</th>
               <th>Pont</th>
               <th>Gérant</th>
@@ -75,6 +76,7 @@
                 </td>
                 <td><strong>{{ $c->nom }}</strong></td>
                 <td>{{ $c->prenom }}</td>
+                <td><code>{{ $c->login ?: '—' }}</code></td>
                 <td>{{ $c->contact ?? '-' }}</td>
                 <td>
                   <span class="fw-medium">{{ $c->nom_pont ?? '-' }}</span>
@@ -96,7 +98,7 @@
               </tr>
             @empty
               <tr>
-                <td colspan="7" class="text-center">Aucun commis enregistré</td>
+                <td colspan="8" class="text-center">Aucun commis enregistré</td>
               </tr>
             @endforelse
           </tbody>

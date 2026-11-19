@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\Storage;
 
 class Commis extends Model
@@ -17,6 +18,8 @@ class Commis extends Model
         'nom',
         'prenom',
         'contact',
+        'login',
+        'user_id',
         'code_pin',
         'password',
         'avatar',
@@ -33,6 +36,11 @@ class Commis extends Model
             'password' => 'hashed',
             'code_pin' => 'hashed',
         ];
+    }
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
     }
 
     public function getNomCompletAttribute(): string
