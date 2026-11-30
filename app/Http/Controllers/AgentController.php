@@ -387,6 +387,15 @@ class AgentController extends Controller
 
         try {
             DB::transaction(function () use ($id_agent, $validated, $montant, $pont, $user, $agentMeta) {
+                $solde = $this->caisseAgentService->getSolde($id_agent);
+                if ($montant > $solde + 0.0001) {
+                    throw new InvalidArgumentException(
+                        'Solde de la caisse agent insuffisant. Disponible : '
+                        .number_format($solde, 0, ',', ' ')
+                        .' FCFA.'
+                    );
+                }
+
                 Approvisionnement::create([
                     'pont_id' => (int) $validated['pont_id'],
                     'nom_pont' => $pont['nom'] ?? null,
@@ -399,20 +408,11 @@ class AgentController extends Controller
                     'operateur' => $validated['operateur'] ?? null,
                     'reference' => $validated['reference'] ?? null,
                     'user_id' => $user?->id,
+                    'id_agent' => $id_agent,
+                    'numero_agent' => $agentMeta['numero_agent'] ?? null,
+                    'nom_agent' => $agentMeta['nom_agent'] ?? null,
+                    'statut' => 'en_attente',
                 ]);
-
-                $this->caisseAgentService->debiter(
-                    $id_agent,
-                    $montant,
-                    sprintf(
-                        'Approvisionnement pont %s (%s)',
-                        $pont['nom'] ?? ('#'.$validated['pont_id']),
-                        $pont['code'] ?? ''
-                    ),
-                    $user,
-                    'Pont: '.($pont['nom'] ?? $validated['pont_id']),
-                    $agentMeta
-                );
             });
         } catch (InvalidArgumentException $e) {
             return redirect()
@@ -427,7 +427,7 @@ class AgentController extends Controller
             ->with(
                 'success',
                 sprintf(
-                    'Pont %s approvisionné de %s FCFA (débité de la caisse agent).',
+                    'Pont %s approvisionné de %s FCFA. La caisse sera débitée quand le commis validera la réception.',
                     $pont['nom'] ?? '',
                     number_format($montant, 0, ',', ' ')
                 )
