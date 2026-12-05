@@ -50,16 +50,17 @@ class AuthController extends Controller
             return redirect()->intended('/dashboard');
         }
 
-        $gestionnaire = $this->attemptUserByRoles(
+        $gestionnaireOuAdmin = $this->attemptUserByRoles(
             $credentials['login'],
             $credentials['password'],
-            ['gestionnaire']
+            ['gestionnaire', 'admin']
         );
-        if ($gestionnaire) {
+        if ($gestionnaireOuAdmin) {
             $this->connecterCommeChefPgf($request, $authService, $chefSession);
             $request->session()->regenerate();
-            Auth::login($gestionnaire, (bool) ($credentials['remember'] ?? false));
-            $acces->memoriserProfil($request, 'gestionnaire');
+            Auth::login($gestionnaireOuAdmin, (bool) ($credentials['remember'] ?? false));
+            $profil = mb_strtolower((string) $gestionnaireOuAdmin->role) === 'admin' ? 'admin' : 'gestionnaire';
+            $acces->memoriserProfil($request, $profil);
 
             return redirect()->intended('/dashboard');
         }

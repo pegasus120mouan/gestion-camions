@@ -16,7 +16,13 @@ return Application::configure(basePath: dirname(__DIR__))
             'parametres' => \App\Http\Middleware\EnsureParametresAccess::class,
             'gestion_acces' => \App\Http\Middleware\EnsureAccesGestion::class,
         ]);
+
+        $middleware->redirectGuestsTo(fn () => route('login'));
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        //
+        // Ne renvoyer du JSON 401 que pour les routes /api/*,
+        // sinon redirection login même si Accept contient application/json.
+        $exceptions->shouldRenderJsonWhen(function (\Illuminate\Http\Request $request, \Throwable $e) {
+            return $request->is('api/*');
+        });
     })->create();
