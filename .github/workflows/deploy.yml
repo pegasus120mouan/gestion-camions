@@ -19,6 +19,8 @@ jobs:
             set -e
             cd "${{ secrets.APP_DIR }}"
 
+            export COMPOSER_ALLOW_SUPERUSER=1
+
             echo "🚀 Déploiement en cours..."
 
             git config --global --add safe.directory "${{ secrets.APP_DIR }}"
@@ -30,23 +32,23 @@ jobs:
             echo "📦 Installation des dépendances..."
             composer install --no-dev --prefer-dist --no-interaction --optimize-autoloader
 
-            echo "🧹 Nettoyage du cache..."
-            php artisan config:clear
-            php artisan cache:clear
-            php artisan view:clear
-            php artisan route:clear
-
-            echo "🗄️ Migration de la base de données..."
+            echo "🗄️ Migration de la base de données (avant le cache)..."
             php artisan migrate --force
 
+            echo "🧹 Nettoyage du cache..."
+            php artisan config:clear || true
+            php artisan cache:clear || true
+            php artisan view:clear || true
+            php artisan route:clear || true
+
             echo "🔧 Optimisation du cache..."
-            php artisan config:cache
-            php artisan route:cache
-            php artisan view:cache
+            php artisan config:cache || true
+            php artisan route:cache || true
+            php artisan view:cache || true
 
             echo "🔑 Permissions..."
-            chown -R www-data:www-data storage bootstrap/cache
-            chmod -R 775 storage bootstrap/cache
+            chown -R www-data:www-data storage bootstrap/cache || true
+            chmod -R 775 storage bootstrap/cache || true
 
             echo "🔄 Redémarrage des services..."
             systemctl reload php8.2-fpm || systemctl reload php-fpm || true
