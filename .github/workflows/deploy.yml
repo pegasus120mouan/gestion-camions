@@ -45,10 +45,10 @@ jobs:
             php artisan view:cache
 
             echo "🔑 Permissions..."
-            sudo chown -R www-data:www-data storage bootstrap/cache
-            sudo chmod -R 775 storage bootstrap/cache
+            chown -R www-data:www-data storage bootstrap/cache
+            chmod -R 775 storage bootstrap/cache
 
             echo "🔄 Redémarrage des services..."
-            sudo systemctl reload php8.2-fpm || sudo systemctl reload php-fpm || true
+            systemctl reload php8.2-fpm || systemctl reload php-fpm || true
 
             echo "✅ Déploiement terminé avec succès!"
