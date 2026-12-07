@@ -276,7 +276,7 @@
                 @peut('tickets.unipalm')
                 <li class="menu-item {{ request()->routeIs('tickets.unipalm') ? 'active' : '' }}">
                   <a href="{{ route('tickets.unipalm') }}" class="menu-link">
-                    <div class="text-truncate" data-i18n="Weighbridges list">Mes Tickets Unipalm</div>
+                    <div class="text-truncate" data-i18n="Weighbridges list">Mes Tickets Unipalm11</div>
                   </a>
                 </li>
                 @endpeut
