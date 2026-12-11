@@ -77,9 +77,15 @@ class TransfertGroupeService
 
     /**
      * Débite un stock source via une entrée négative (historique conservé, Entrée nette diminue).
+     * Si $impactFinancier est false : quantité seule, sans PU / montant (ex. transfert pont).
      */
-    public function debiterStockSource(Stock $stock, float $poids, ?string $commentaire = null, ?string $date = null): void
-    {
+    public function debiterStockSource(
+        Stock $stock,
+        float $poids,
+        ?string $commentaire = null,
+        ?string $date = null,
+        bool $impactFinancier = true
+    ): void {
         if ($poids <= 0) {
             return;
         }
@@ -88,8 +94,8 @@ class TransfertGroupeService
         EntreeStock::create([
             'stock_id' => $stock->id,
             'quantite' => -1 * $poids,
-            'prix_unitaire' => $stock->prix_unitaire,
-            'montant_total' => $stock->prix_unitaire !== null
+            'prix_unitaire' => $impactFinancier ? $stock->prix_unitaire : null,
+            'montant_total' => $impactFinancier && $stock->prix_unitaire !== null
                 ? round(-1 * $poids * (float) $stock->prix_unitaire, 2)
                 : null,
             'date_entree' => $date ?: now()->toDateString(),

@@ -99,7 +99,20 @@
               <span class="badge bg-warning text-dark ms-2">Désactivé</span>
             @endif
           </h5>
-          <small>Ouvert le {{ $stockOuvert->date_mouvement ? $stockOuvert->date_mouvement->format('d/m/Y') : '-' }} | Parc: <strong>{{ $stockOuvert->nom_parc ?? '-' }}</strong> | Produit: <strong>{{ $stockOuvert->nom_produit ?? '-' }}</strong></small>
+          <small>
+            Ouvert le {{ $stockOuvert->date_mouvement ? $stockOuvert->date_mouvement->format('d/m/Y') : '-' }}
+            | Parc: <strong>{{ $stockOuvert->nom_parc ?? '-' }}</strong>
+            | Produit: <strong>{{ $stockOuvert->nom_produit ?? '-' }}</strong>
+            @if($stockOuvert->numero_ticket)
+              | Ticket: <strong>{{ $stockOuvert->numero_ticket }}</strong>
+            @endif
+            @if($stockOuvert->nom || $stockOuvert->prenom)
+              | {{ trim(($stockOuvert->nom ?? '').' '.($stockOuvert->prenom ?? '')) }}
+            @endif
+            @if($stockOuvert->contact)
+              | {{ $stockOuvert->contact }}
+            @endif
+          </small>
         </div>
         <div class="d-flex flex-wrap gap-2 justify-content-end">
           <button type="button" class="btn btn-outline-light border-white text-white" data-bs-toggle="modal" data-bs-target="#supprimerStockOuvertModal-{{ $stockOuvert->id }}" title="Supprimer ce stock">
@@ -376,6 +389,10 @@
               <th>Date</th>
               <th>Type</th>
               <th>Produit</th>
+              <th>N° Ticket</th>
+              <th>Nom</th>
+              <th>Prénom</th>
+              <th>Contact</th>
               <th>Statut</th>
               <th>Quantité (kg)</th>
               <th class="text-end">Montant</th>
@@ -408,6 +425,10 @@
                   @endif
                 </td>
                 <td><span class="badge bg-info">{{ $m->produit ?? '-' }}</span></td>
+                <td>{{ $m->numero_ticket ?: '-' }}</td>
+                <td>{{ $m->nom ?: '-' }}</td>
+                <td>{{ $m->prenom ?: '-' }}</td>
+                <td>{{ $m->contact ?: '-' }}</td>
                 <td>
                   @if(($m->statut ?? '') === 'ouvert')
                     <span class="badge bg-success">Ouvert</span>
@@ -442,7 +463,7 @@
               </tr>
             @empty
               <tr>
-                <td colspan="8" class="text-center py-4">
+                <td colspan="12" class="text-center py-4">
                   <i class="bx bx-package text-muted" style="font-size: 3rem;"></i>
                   <p class="text-muted mt-2 mb-0">Aucun mouvement de stock enregistré</p>
                 </td>
@@ -574,6 +595,24 @@
                 <option value="{{ $produit->id }}">{{ $produit->nom }}</option>
               @endforeach
             </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">N° Ticket</label>
+            <input type="text" name="numero_ticket" class="form-control" placeholder="Ex: TCK-2026-001" value="{{ old('numero_ticket') }}" />
+          </div>
+          <div class="row">
+            <div class="col-md-6 mb-3">
+              <label class="form-label">Nom</label>
+              <input type="text" name="nom" class="form-control" placeholder="Nom" value="{{ old('nom') }}" />
+            </div>
+            <div class="col-md-6 mb-3">
+              <label class="form-label">Prénom</label>
+              <input type="text" name="prenom" class="form-control" placeholder="Prénom" value="{{ old('prenom') }}" />
+            </div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Contact</label>
+            <input type="text" name="contact" class="form-control" placeholder="Numéro de téléphone" value="{{ old('contact') }}" />
           </div>
           <div class="mb-3">
             <label class="form-label">Quantité (kg) <span class="text-danger">*</span></label>

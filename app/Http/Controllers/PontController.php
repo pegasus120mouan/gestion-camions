@@ -284,6 +284,10 @@ class PontController extends Controller
                 'badge' => $stockItem->isOuvert() ? 'bg-primary' : 'bg-secondary',
                 'commentaire' => null,
                 'stock_id' => $stockItem->id,
+                'numero_ticket' => $stockItem->numero_ticket,
+                'nom' => $stockItem->nom,
+                'prenom' => $stockItem->prenom,
+                'contact' => $stockItem->contact,
             ]);
 
             foreach ($stockItem->entreesStock()->orderByDesc('date_entree')->orderByDesc('id')->get() as $entree) {
@@ -314,6 +318,10 @@ class PontController extends Controller
                     'fiche' => $etape?->ficheSortie?->numero_fiche,
                     'stock_id' => $stockItem->id,
                     'entree_id' => $entree->id,
+                    'numero_ticket' => $stockItem->numero_ticket,
+                    'nom' => $stockItem->nom,
+                    'prenom' => $stockItem->prenom,
+                    'contact' => $stockItem->contact,
                 ]);
             }
         }
@@ -466,6 +474,10 @@ class PontController extends Controller
             'quantite' => ['required', 'numeric', 'min:0'],
             'prix_unitaire' => ['nullable', 'numeric', 'min:0'],
             'date' => ['required', 'date'],
+            'numero_ticket' => ['nullable', 'string', 'max:100'],
+            'nom' => ['nullable', 'string', 'max:150'],
+            'prenom' => ['nullable', 'string', 'max:150'],
+            'contact' => ['nullable', 'string', 'max:50'],
         ]);
 
         // Récupérer les infos du pont
@@ -532,6 +544,10 @@ class PontController extends Controller
             'code_stock' => $codeStock,
             'statut' => 'ouvert',
             'etat' => 'actif',
+            'numero_ticket' => $validated['numero_ticket'] ?? null,
+            'nom' => $validated['nom'] ?? null,
+            'prenom' => $validated['prenom'] ?? null,
+            'contact' => $validated['contact'] ?? null,
         ]);
 
         return redirect()->route('ponts.stock', ['id_pont' => $id_pont])->with('success', 'Stock créé avec le code: ' . $codeStock);

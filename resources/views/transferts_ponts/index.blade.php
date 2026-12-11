@@ -8,6 +8,18 @@
   .modal .select2-container { z-index: 1056; }
   .transferts-ponts-table { font-size: 0.82rem; }
   .transferts-ponts-table th, .transferts-ponts-table td { white-space: nowrap; vertical-align: middle; }
+  #tp_poids_depart::-webkit-outer-spin-button,
+  #tp_poids_depart::-webkit-inner-spin-button,
+  #tp_poids_arrivee::-webkit-outer-spin-button,
+  #tp_poids_arrivee::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+  #tp_poids_depart,
+  #tp_poids_arrivee {
+    -moz-appearance: textfield;
+    appearance: textfield;
+  }
 </style>
 @endsection
 

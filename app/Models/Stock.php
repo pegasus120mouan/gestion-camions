@@ -24,6 +24,10 @@ class Stock extends Model
         'etat',
         'date_fermeture',
         'commentaire',
+        'numero_ticket',
+        'nom',
+        'prenom',
+        'contact',
     ];
 
     protected $casts = [

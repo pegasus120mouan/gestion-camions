@@ -180,17 +180,16 @@ class TransfertPontController extends Controller
                             $validated['nom_pont_destination'] ?? $stockDestination->nom_pont,
                             strtoupper(trim($validated['matricule_vehicule']))
                         ),
-                        $validated['date_transfert']
+                        $validated['date_transfert'],
+                        false // transfert pont = stock seul, pas de calcul financier
                     );
                 }
 
                 $entree = EntreeStock::create([
                     'stock_id' => $stockDestination->id,
                     'quantite' => $poidsArrivee,
-                    'prix_unitaire' => $stockDestination->prix_unitaire,
-                    'montant_total' => $stockDestination->prix_unitaire !== null
-                        ? round($poidsArrivee * (float) $stockDestination->prix_unitaire, 2)
-                        : null,
+                    'prix_unitaire' => null,
+                    'montant_total' => null,
                     'date_entree' => $validated['date_transfert'],
                     'commentaire' => sprintf(
                         'Crédit transfert pont %s → %s (%s)',
