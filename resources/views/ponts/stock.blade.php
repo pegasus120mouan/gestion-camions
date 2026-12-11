@@ -728,6 +728,10 @@
               <tr>
                 <th>Date</th>
                 <th>Type</th>
+                <th>N° Ticket</th>
+                <th>Nom</th>
+                <th>Prénom</th>
+                <th>Contact</th>
                 <th class="text-end">Quantité (kg)</th>
                 <th class="text-end">Prix unit.</th>
                 <th class="text-end">Montant</th>
@@ -741,6 +745,10 @@
               <tr>
                 <td>{{ $stockItem->date_mouvement ? $stockItem->date_mouvement->format('d/m/Y') : '-' }}</td>
                 <td><span class="badge bg-success">Entrée initiale</span></td>
+                <td>{{ $stockItem->numero_ticket ?: '-' }}</td>
+                <td>{{ $stockItem->nom ?: '-' }}</td>
+                <td>{{ $stockItem->prenom ?: '-' }}</td>
+                <td>{{ $stockItem->contact ?: '-' }}</td>
                 <td class="text-end text-primary fw-bold">{{ number_format((float)$stockItem->quantite, 0, ',', ' ') }}</td>
                 <td class="text-end">{{ $stockItem->prix_unitaire > 0 ? number_format((float)$stockItem->prix_unitaire, 0, ',', ' ') . ' F/kg' : '-' }}</td>
                 <td class="text-end fw-bold text-danger">{{ $stockItem->montant_total > 0 ? number_format((float)$stockItem->montant_total, 0, ',', ' ') . ' F' : '-' }}</td>
@@ -753,6 +761,10 @@
               <tr>
                 <td>{{ $entree->date_entree ? $entree->date_entree->format('d/m/Y') : '-' }}</td>
                 <td><span class="badge bg-info">Entrée</span></td>
+                <td>{{ $entree->numero_ticket ?: '-' }}</td>
+                <td>{{ $entree->nom ?: '-' }}</td>
+                <td>{{ $entree->prenom ?: '-' }}</td>
+                <td>{{ $entree->contact ?: '-' }}</td>
                 <td class="text-end text-primary fw-bold">{{ number_format((float)$entree->quantite, 0, ',', ' ') }}</td>
                 <td class="text-end">{{ $entree->prix_unitaire > 0 ? number_format((float)$entree->prix_unitaire, 0, ',', ' ') . ' F/kg' : '-' }}</td>
                 <td class="text-end fw-bold text-danger">{{ $entree->montant_total > 0 ? number_format((float)$entree->montant_total, 0, ',', ' ') . ' F' : '-' }}</td>
@@ -771,9 +783,9 @@
             </tbody>
             <tfoot class="table-primary">
               <tr>
-                <td colspan="2"><strong>Total Entrées ({{ 1 + $entreesSupp->count() }})</strong></td>
+                <td colspan="6"><strong>Total Entrées ({{ 1 + $entreesSupp->count() }})</strong></td>
                 <td class="text-end fw-bold">{{ number_format($totalEntreesModal, 0, ',', ' ') }} kg</td>
-                <td colspan="{{ $stockItem->isOuvert() ? 2 : 1 }}"></td>
+                <td colspan="{{ $stockItem->isOuvert() ? 3 : 2 }}"></td>
               </tr>
             </tfoot>
           </table>
@@ -803,6 +815,24 @@
         @csrf
         @method('PUT')
         <div class="modal-body">
+          <div class="mb-3">
+            <label class="form-label">N° Ticket</label>
+            <input type="text" name="numero_ticket" class="form-control" placeholder="Ex: TCK-2026-001" value="{{ $entree->numero_ticket }}" />
+          </div>
+          <div class="row">
+            <div class="col-md-6 mb-3">
+              <label class="form-label">Nom</label>
+              <input type="text" name="nom" class="form-control" placeholder="Nom" value="{{ $entree->nom }}" />
+            </div>
+            <div class="col-md-6 mb-3">
+              <label class="form-label">Prénom</label>
+              <input type="text" name="prenom" class="form-control" placeholder="Prénom" value="{{ $entree->prenom }}" />
+            </div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Contact</label>
+            <input type="text" name="contact" class="form-control" placeholder="Numéro de téléphone" value="{{ $entree->contact }}" />
+          </div>
           <div class="mb-3">
             <label class="form-label">Quantité (kg) <span class="text-danger">*</span></label>
             <input type="number" name="quantite" class="form-control" value="{{ $entree->quantite }}" min="0" step="0.01" required />
@@ -878,6 +908,24 @@
       <form method="POST" action="{{ route('ponts.stock.entree', ['id_pont' => $pont['id_pont'], 'stock_id' => $stockItem->id]) }}" id="formAddEntree{{ $stockItem->id }}">
         @csrf
         <div class="modal-body">
+          <div class="mb-3">
+            <label class="form-label">N° Ticket</label>
+            <input type="text" name="numero_ticket" class="form-control" placeholder="Ex: TCK-2026-001" value="{{ old('numero_ticket') }}" />
+          </div>
+          <div class="row">
+            <div class="col-md-6 mb-3">
+              <label class="form-label">Nom</label>
+              <input type="text" name="nom" class="form-control" placeholder="Nom" value="{{ old('nom') }}" />
+            </div>
+            <div class="col-md-6 mb-3">
+              <label class="form-label">Prénom</label>
+              <input type="text" name="prenom" class="form-control" placeholder="Prénom" value="{{ old('prenom') }}" />
+            </div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Contact</label>
+            <input type="text" name="contact" class="form-control" placeholder="Numéro de téléphone" value="{{ old('contact') }}" />
+          </div>
           <div class="mb-3">
             <label class="form-label">Quantité (kg) <span class="text-danger">*</span></label>
             <input type="number" name="quantite" class="form-control entree-quantite" data-stock="{{ $stockItem->id }}" placeholder="Ex: 5000" min="0" step="0.01" required />

@@ -15,6 +15,10 @@ class EntreeStock extends Model
         'montant_total',
         'date_entree',
         'commentaire',
+        'numero_ticket',
+        'nom',
+        'prenom',
+        'contact',
     ];
 
     protected $casts = [

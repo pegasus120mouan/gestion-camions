@@ -329,10 +329,10 @@ class PontController extends Controller
                     'fiche' => $etape?->ficheSortie?->numero_fiche,
                     'stock_id' => $stockItem->id,
                     'entree_id' => $entree->id,
-                    'numero_ticket' => $stockItem->numero_ticket,
-                    'nom' => $stockItem->nom,
-                    'prenom' => $stockItem->prenom,
-                    'contact' => $stockItem->contact,
+                    'numero_ticket' => $entree->numero_ticket,
+                    'nom' => $entree->nom,
+                    'prenom' => $entree->prenom,
+                    'contact' => $entree->contact,
                 ]);
             }
         }
@@ -642,6 +642,10 @@ class PontController extends Controller
             'prix_unitaire' => ['nullable', 'numeric', 'min:0'],
             'date_entree' => ['required', 'date'],
             'commentaire' => ['nullable', 'string', 'max:500'],
+            'numero_ticket' => ['nullable', 'string', 'max:100'],
+            'nom' => ['nullable', 'string', 'max:150'],
+            'prenom' => ['nullable', 'string', 'max:150'],
+            'contact' => ['nullable', 'string', 'max:50'],
         ]);
 
         $stock = Stock::where('id', $stock_id)->where('id_pont', $id_pont)->where('type', 'entree')->first();
@@ -673,6 +677,10 @@ class PontController extends Controller
             'montant_total' => $montantTotal,
             'date_entree' => $validated['date_entree'],
             'commentaire' => $validated['commentaire'] ?? null,
+            'numero_ticket' => $validated['numero_ticket'] ?? null,
+            'nom' => $validated['nom'] ?? null,
+            'prenom' => $validated['prenom'] ?? null,
+            'contact' => $validated['contact'] ?? null,
         ]);
 
         return redirect()->route('ponts.stock', ['id_pont' => $id_pont])->with('success', 'Entrée de stock ajoutée avec succès.');
@@ -684,6 +692,10 @@ class PontController extends Controller
             'quantite' => ['required', 'numeric', 'min:0'],
             'date_entree' => ['required', 'date'],
             'commentaire' => ['nullable', 'string', 'max:500'],
+            'numero_ticket' => ['nullable', 'string', 'max:100'],
+            'nom' => ['nullable', 'string', 'max:150'],
+            'prenom' => ['nullable', 'string', 'max:150'],
+            'contact' => ['nullable', 'string', 'max:50'],
         ]);
 
         $stock = Stock::where('id', $stock_id)->where('id_pont', $id_pont)->where('type', 'entree')->first();
@@ -702,6 +714,10 @@ class PontController extends Controller
             'quantite' => $validated['quantite'],
             'date_entree' => $validated['date_entree'],
             'commentaire' => $validated['commentaire'] ?? null,
+            'numero_ticket' => $validated['numero_ticket'] ?? null,
+            'nom' => $validated['nom'] ?? null,
+            'prenom' => $validated['prenom'] ?? null,
+            'contact' => $validated['contact'] ?? null,
         ]);
 
         return redirect()->route('ponts.stock', ['id_pont' => $id_pont])->with('success', 'Entrée de stock modifiée avec succès.');
