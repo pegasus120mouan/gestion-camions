@@ -112,7 +112,7 @@ class PontController extends Controller
                 'ponts' => [],
                 'external_error' => "Impossible de joindre le service ponts.",
                 'search' => trim((string) $request->query('q', '')),
-                'pontNoms' => [],
+                'pontSuggestions' => [],
             ]);
         }
 
@@ -123,7 +123,7 @@ class PontController extends Controller
                 'ponts' => [],
                 'external_error' => $message,
                 'search' => trim((string) $request->query('q', '')),
-                'pontNoms' => [],
+                'pontSuggestions' => [],
             ]);
         }
 
@@ -132,11 +132,22 @@ class PontController extends Controller
             $ponts = [];
         }
 
-        $pontNoms = collect($ponts)
-            ->pluck('nom_pont')
+        $pontSuggestions = collect($ponts)
+            ->map(function ($pont) {
+                $nom = trim((string) ($pont['nom_pont'] ?? ''));
+                if ($nom === '') {
+                    return null;
+                }
+
+                return [
+                    'nom' => $nom,
+                    'code' => trim((string) ($pont['code_pont'] ?? '')),
+                    'gerant' => trim((string) ($pont['gerant'] ?? '')),
+                ];
+            })
             ->filter()
-            ->unique()
-            ->sort()
+            ->unique('nom')
+            ->sortBy(fn ($item) => mb_strtolower($item['nom']))
             ->values()
             ->all();
 
@@ -191,7 +202,7 @@ class PontController extends Controller
             'ponts' => $ponts,
             'external_error' => null,
             'search' => $search,
-            'pontNoms' => $pontNoms,
+            'pontSuggestions' => $pontSuggestions,
         ]);
     }
 

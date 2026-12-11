@@ -9,14 +9,10 @@
     <div class="card mb-4">
       <div class="card-body">
         <form method="GET" action="{{ route('ponts.index') }}" class="row g-3 align-items-end">
-          <div class="col-md-9">
+          <div class="col-md-9 position-relative">
             <label class="form-label">Recherche par nom</label>
-            <input type="text" name="q" id="pont_search_input" class="form-control" value="{{ $search ?? request('q') }}" placeholder="Ex: AGBOVILLE, BEDIE..." list="ponts_noms_list" autocomplete="off" />
-            <datalist id="ponts_noms_list">
-              @foreach($pontNoms ?? [] as $nomPont)
-                <option value="{{ $nomPont }}"></option>
-              @endforeach
-            </datalist>
+            <input type="text" name="q" id="pont_search_input" class="form-control" value="{{ $search ?? request('q') }}" placeholder="Ex: AGBOVILLE, BEDIE..." autocomplete="off" />
+            <div id="pont_search_dropdown" class="dropdown-menu w-100 shadow-sm" style="max-height: 280px; overflow-y: auto;"></div>
           </div>
           <div class="col-md-3 d-flex gap-2">
             <button type="submit" class="btn btn-primary">Rechercher</button>
@@ -178,5 +174,127 @@ function remplirModalPont(el) {
   document.getElementById('modalPontGerant').textContent    = el.dataset.gerant    || '-';
   document.getElementById('modalPontCooperatif').textContent = el.dataset.cooperatif || '-';
 }
+
+(function () {
+  var input = document.getElementById('pont_search_input');
+  var dropdown = document.getElementById('pont_search_dropdown');
+  var form = input ? input.closest('form') : null;
+  var suggestions = @json($pontSuggestions ?? []);
+  var activeIndex = -1;
+
+  if (!input || !dropdown) return;
+
+  function normalize(value) {
+    return String(value || '')
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '');
+  }
+
+  function hideDropdown() {
+    dropdown.classList.remove('show');
+    dropdown.innerHTML = '';
+    activeIndex = -1;
+  }
+
+  function highlight(index) {
+    var items = dropdown.querySelectorAll('[data-pont-suggestion]');
+    items.forEach(function (item, i) {
+      item.classList.toggle('active', i === index);
+    });
+    activeIndex = index;
+  }
+
+  function selectSuggestion(item) {
+    if (!item) return;
+    input.value = item.nom || '';
+    hideDropdown();
+    if (form) form.submit();
+  }
+
+  function renderSuggestions(query) {
+    var needle = normalize(query).trim();
+    if (needle.length < 1) {
+      hideDropdown();
+      return;
+    }
+
+    var matches = suggestions.filter(function (item) {
+      var haystack = normalize([item.nom, item.code, item.gerant].join(' '));
+      return haystack.indexOf(needle) !== -1;
+    }).slice(0, 12);
+
+    if (!matches.length) {
+      hideDropdown();
+      return;
+    }
+
+    dropdown.innerHTML = '';
+    matches.forEach(function (item, index) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'dropdown-item py-2';
+      btn.setAttribute('data-pont-suggestion', String(index));
+
+      var title = document.createElement('div');
+      title.className = 'fw-semibold';
+      title.textContent = item.nom || '';
+      btn.appendChild(title);
+
+      var meta = [item.code, item.gerant].filter(Boolean).join(' · ');
+      if (meta) {
+        var small = document.createElement('small');
+        small.className = 'text-muted';
+        small.textContent = meta;
+        btn.appendChild(small);
+      }
+
+      btn.addEventListener('mousedown', function (e) {
+        e.preventDefault();
+        selectSuggestion(item);
+      });
+      dropdown.appendChild(btn);
+    });
+
+    dropdown.classList.add('show');
+    highlight(0);
+  }
+
+  input.addEventListener('input', function () {
+    renderSuggestions(input.value);
+  });
+
+  input.addEventListener('focus', function () {
+    if (input.value.trim() !== '') {
+      renderSuggestions(input.value);
+    }
+  });
+
+  input.addEventListener('keydown', function (e) {
+    var items = dropdown.querySelectorAll('[data-pont-suggestion]');
+    if (!dropdown.classList.contains('show') || !items.length) {
+      return;
+    }
+
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      highlight((activeIndex + 1) % items.length);
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      highlight((activeIndex - 1 + items.length) % items.length);
+    } else if (e.key === 'Enter' && activeIndex >= 0) {
+      e.preventDefault();
+      items[activeIndex].dispatchEvent(new Event('mousedown'));
+    } else if (e.key === 'Escape') {
+      hideDropdown();
+    }
+  });
+
+  document.addEventListener('click', function (e) {
+    if (!dropdown.contains(e.target) && e.target !== input) {
+      hideDropdown();
+    }
+  });
+})();
 </script>
 @endsection
