@@ -1354,26 +1354,23 @@ class TicketController extends Controller
             return back()->withInput()->withErrors(['agent_ref' => 'Sélection d’agent invalide.']);
         }
         $idAgentApi = (int) $agentMatches[1];
+
+        // Liste API souvent filtrée par chef : l’agent du pont peut être hors session.
+        // Fallback lecture directe Unipalm (id_agent de pont_bascule).
         $agentApi = collect($agentsApi)->first(
             fn (array $a) => (int) ($a['id_agent'] ?? 0) === $idAgentApi
         );
         if (! is_array($agentApi)) {
-            return back()->withInput()->withErrors(['agent_ref' => 'Agent introuvable dans l’API.']);
+            $agentApi = $this->mesAgentsService->findAgentById($idAgentApi);
+        }
+        if (! is_array($agentApi) || (int) ($agentApi['id_agent'] ?? 0) <= 0) {
+            return back()->withInput()->withErrors([
+                'agent_ref' => 'Agent introuvable (ni dans l’API ni dans Unipalm).',
+            ]);
         }
 
         $groupeType = $this->particulierAgentsApiService->agentEstPgf($agentApi) ? 'pgf' : 'autres';
-        $agentsAutorises = $groupeType === 'pgf'
-            ? array_values(array_filter(
-                $agentsApi,
-                fn (array $a) => $this->particulierAgentsApiService->agentEstPgf($a)
-            ))
-            : array_values(array_filter(
-                $agentsApi,
-                fn (array $a) => ! $this->particulierAgentsApiService->agentEstPgf($a)
-            ));
-        if ($agentsAutorises === []) {
-            $agentsAutorises = $agentsApi;
-        }
+        $agentsAutorises = [$agentApi];
 
         $agent = $this->particulierAgentsApiService->resolveAgentForType(
             $groupeType,
