@@ -170,6 +170,10 @@
         $isHevea = true;
     }
     $poidsNet = number_format((float) ($m->quantite ?? 0), 0, ',', ' ');
+    $montant = (float) ($m->montant_total ?? 0);
+    $montantFmt = $montant > 0
+        ? number_format($montant, 0, ',', ' ').' FCFA'
+        : '—';
     $copies = ['Original', 'Duplicata producteur', 'Duplicata pont'];
 @endphp
 
@@ -232,6 +236,10 @@
                         <tr class="net-row">
                             <td class="lbl">Poids net</td>
                             <td class="val">{{ $poidsNet }} kg</td>
+                        </tr>
+                        <tr>
+                            <td class="lbl">Montant</td>
+                            <td class="val">{{ $montantFmt }}</td>
                         </tr>
                     </table>
                 </td>
