@@ -28,7 +28,7 @@
           <i class="bx bx-lock me-1"></i> Pont fermé
         </button>
       @elseif(($parcs ?? collect())->isEmpty())
-        <a href="{{ route('parcs.index') }}" class="btn btn-outline-primary" title="Ce pont n'a aucun parc actif">
+        <a href="{{ route('parcs.index', ['id_pont' => $pont['id_pont'], 'open' => 1, 'retour' => route('ponts.stock', ['id_pont' => $pont['id_pont']])]) }}" class="btn btn-outline-primary" title="Ce pont n'a aucun parc actif">
           <i class="bx bx-plus me-1"></i> Aucun parc — Créer un parc
         </a>
       @elseif($parcsDisponibles->isEmpty())
@@ -582,7 +582,7 @@
               @endforeach
             </select>
             @if(($parcs ?? collect())->isEmpty())
-              <small class="text-danger">Aucun parc disponible. <a href="{{ route('parcs.index') }}">Créer un parc</a></small>
+              <small class="text-danger">Aucun parc disponible. <a href="{{ route('parcs.index', ['id_pont' => $pont['id_pont'], 'open' => 1, 'retour' => route('ponts.stock', ['id_pont' => $pont['id_pont']])]) }}">Créer un parc</a></small>
             @elseif($parcsDisponibles->isEmpty())
               <small class="text-warning">Tous les parcs ont déjà un stock actif.</small>
             @endif

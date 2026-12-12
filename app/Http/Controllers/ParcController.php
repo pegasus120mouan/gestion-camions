@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Http;
 
 class ParcController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
         $parcs = Parc::orderBy('created_at', 'desc')->get();
         
@@ -23,7 +23,11 @@ class ParcController extends Controller
             }
         } catch (\Throwable $e) {}
 
-        return view('parcs.index', compact('parcs', 'ponts'));
+        return view('parcs.index', [
+            'parcs' => $parcs,
+            'ponts' => $ponts,
+            'idPontDefaut' => $request->query('id_pont'),
+        ]);
     }
 
     public function store(Request $request)
@@ -35,6 +39,7 @@ class ParcController extends Controller
             'telephone' => ['nullable', 'string', 'max:50'],
             'responsable' => ['nullable', 'string', 'max:255'],
             'description' => ['nullable', 'string', 'max:1000'],
+            'retour' => ['nullable', 'string', 'max:500'],
         ]);
 
         // Récupérer les infos du pont
@@ -69,6 +74,11 @@ class ParcController extends Controller
             'description' => $validated['description'] ?? null,
             'statut' => 'actif',
         ]);
+
+        $retour = trim((string) ($validated['retour'] ?? ''));
+        if ($retour !== '' && str_starts_with($retour, url('/'))) {
+            return redirect()->to($retour)->with('success', 'Parc créé avec succès. Code: ' . $code);
+        }
 
         return redirect()->route('parcs.index')->with('success', 'Parc créé avec succès. Code: ' . $code);
     }

@@ -153,13 +153,28 @@
           </div>
           <div class="mb-3">
             <label class="form-label">Pont associé <span class="text-danger">*</span></label>
-            <select name="id_pont" class="form-select js-select2-pont" data-placeholder="Rechercher un pont…" required>
+            @php
+              $pontIdDefaut = old('id_pont', request('id_pont'));
+              $pontVerrouille = filled(request('id_pont')) && $pontIdDefaut !== null && $pontIdDefaut !== '';
+            @endphp
+            @if($pontVerrouille)
+              <input type="hidden" name="id_pont" value="{{ $pontIdDefaut }}" />
+            @endif
+            <select @if(!$pontVerrouille) name="id_pont" @endif id="add_parc_id_pont" class="form-select js-select2-pont" data-placeholder="Rechercher un pont…" @if($pontVerrouille) disabled style="background-color:#e9ecef;" @else required @endif>
               <option value="">-- Sélectionner un pont --</option>
               @foreach($ponts as $pont)
-                <option value="{{ $pont['id_pont'] ?? '' }}">{{ $pont['nom_pont'] ?? '' }} ({{ $pont['code_pont'] ?? '' }})</option>
+                <option value="{{ $pont['id_pont'] ?? '' }}" @selected((string) $pontIdDefaut === (string) ($pont['id_pont'] ?? ''))>
+                  {{ $pont['nom_pont'] ?? '' }} ({{ $pont['code_pont'] ?? '' }})
+                </option>
               @endforeach
             </select>
+            @if($pontVerrouille)
+              <small class="text-muted">Pont prérempli depuis la fiche stock.</small>
+            @endif
           </div>
+          @if(request('retour'))
+            <input type="hidden" name="retour" value="{{ request('retour') }}" />
+          @endif
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Annuler</button>
@@ -297,8 +312,18 @@ $(function () {
     var $modal = $(this);
     $modal.find('.js-select2-pont').each(function () {
       initSelect2Pont($(this), $modal);
+      if ($(this).is(':disabled')) {
+        $(this).trigger('change.select2');
+      }
     });
   });
+
+  @if(request()->boolean('open') || old('id_pont'))
+  var addParcModal = document.getElementById('addParcModal');
+  if (addParcModal) {
+    new bootstrap.Modal(addParcModal).show();
+  }
+  @endif
 });
 </script>
 @endsection
