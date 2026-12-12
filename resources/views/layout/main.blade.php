@@ -1132,6 +1132,8 @@
 
 
 
+            {{-- Menu Gestion Particuliers masqué --}}
+            @if(false)
             <li class="menu-item">
               <a href="javascript:void(0)" class="menu-link menu-toggle">
                 <i class="menu-icon tf-icons bx bx-group" style="color: #00cfe8;"></i>
@@ -1236,6 +1238,7 @@
                 </li>-->
               </ul>
             </li>
+            @endif
 
 
 

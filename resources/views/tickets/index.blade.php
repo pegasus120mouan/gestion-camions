@@ -65,7 +65,7 @@
           @if (!empty($onlyCamionsPgf))
             Activités camions PGF
           @elseif (!empty($onlyLocaux))
-            Mes tickets locaux
+            Mes tickets Hévéas
           @elseif (!empty($enAttenteOnly) && ($typeTicket ?? '') === 'particulier')
             Mes tickets particuliers en attente
           @elseif (!empty($enAttenteOnly) && ($typeTicket ?? '') === 'professionnel')
@@ -79,7 +79,7 @@
         @if (!empty($onlyCamionsPgf))
           <small class="text-muted">Tickets liés aux véhicules du groupe PGF</small>
         @elseif (!empty($onlyLocaux))
-          <small class="text-muted">Tickets créés localement (hors API Unipalm)</small>
+          <small class="text-muted">Tickets locaux Hévéa uniquement (hors API Unipalm)</small>
         @endif
       </div>
       @if (!empty($onlyLocaux))
@@ -842,24 +842,16 @@
               <small class="text-muted d-none" id="ticket_usine_pgf_hint">Camion PGF : après Enregistrer, vous associerez une fiche de sortie.</small>
             </div>
           </div>
-          {{-- Ligne 6 : Groupe + Agent --}}
+          {{-- Ligne 6 : Agent (API) --}}
           <div class="row">
-            <div class="col-md-6 mb-3">
-              <label class="form-label">Groupe <span class="text-danger">*</span></label>
-              <select name="groupe_type" id="ticket_groupe_type" class="form-select" required>
-                <option value="">-- Sélectionner un groupe --</option>
-                <option value="pgf" @selected(old('groupe_type') === 'pgf')>PGF</option>
-                <option value="autres" @selected(old('groupe_type') === 'autres')>Autres</option>
-              </select>
-            </div>
-            <div class="col-md-6 mb-3">
+            <div class="col-md-12 mb-3">
               <label class="form-label">Agent <span class="text-danger">*</span></label>
               <div class="position-relative">
-                <input type="text" id="ticket_agent_search" class="form-control" placeholder="Tapez numéro ou nom d'agent..." autocomplete="off" disabled value="" />
+                <input type="text" id="ticket_agent_search" class="form-control" placeholder="Tapez numéro ou nom d'agent..." autocomplete="off" value="" />
                 <div id="ticket_agent_dropdown" class="dropdown-menu w-100 shadow-sm" style="max-height: 250px; overflow-y: auto; display: none;"></div>
               </div>
               <input type="hidden" name="agent_ref" id="ticket_agent_ref" value="{{ old('agent_ref') }}" />
-              <small class="text-muted">Saisissez quelques caractères puis choisissez un agent dans la liste.</small>
+              <small class="text-muted">Agents issus de l’API — saisissez quelques caractères puis choisissez dans la liste.</small>
             </div>
           </div>
         </div>
@@ -924,9 +916,10 @@
 <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
 <script>
 var agentsParGroupe = @json($agentsParGroupe ?? []);
-var agentsTicketCourants = [];
-var oldGroupeType = @json(old('groupe_type'));
+var agentsApiPourTicket = @json($agentsApiPourTicket ?? []);
+var agentsTicketCourants = Array.isArray(agentsApiPourTicket) ? agentsApiPourTicket.slice() : [];
 var oldAgentRef = @json(old('agent_ref'));
+var onlyLocauxTicket = @json(!empty($onlyLocaux));
 var oldMatriculeVehicule = @json(old('matricule_vehicule'));
 var oldVehiculeId = @json(old('vehicule_id'));
 var oldPontId = @json(old('id_pont'));
@@ -974,7 +967,6 @@ function formulaireTicketComplet() {
   var vehiculeId = $('#ticket_vehicule_id').val() || vehiculesTicketMap[matricule];
   var vehiculeOk = !!(matricule && vehiculeId);
   var usineOk = !!$('#ticket_id_usine').val();
-  var groupeOk = !!$('#ticket_groupe_type').val();
   var agentOk = !!$('#ticket_agent_ref').val();
   var gerable = pontEstGerable();
   var produitOk = !gerable || !!$('#ticket_produit_id').val();
@@ -985,7 +977,7 @@ function formulaireTicketComplet() {
     parcOk = !$parc.prop('disabled') && !!$parc.val();
   }
 
-  return dateOk && numeroOk && vehiculeOk && usineOk && groupeOk && agentOk && produitOk && parcOk;
+  return dateOk && numeroOk && vehiculeOk && usineOk && agentOk && produitOk && parcOk;
 }
 
 function syncTicketSubmitButton() {
@@ -1238,24 +1230,13 @@ function renderAgentsTicketDropdown() {
   $dropdown.show();
 }
 
-function remplirAgentsTicket(groupeId, selectedAgentRef) {
+function remplirAgentsTicket(selectedAgentRef) {
   var $search = $('#ticket_agent_search');
-  var groupeData = agentsParGroupe[groupeId] || {};
-  agentsTicketCourants = groupeData.agents || [];
-
-  resetAgentTicketSelection();
-
-  if (!groupeId) {
-    $search.prop('disabled', true).attr('placeholder', 'Sélectionnez d\'abord un groupe...');
-    $('#ticket_agent_dropdown').hide();
-    return;
-  }
+  agentsTicketCourants = Array.isArray(agentsApiPourTicket) ? agentsApiPourTicket.slice() : [];
 
   if (agentsTicketCourants.length === 0) {
-    var videLabel = (groupeData.source || 'api') === 'local'
-      ? 'Aucun agent enregistré pour ce groupe'
-      : 'Aucun agent trouvé pour ce groupe';
-    $search.prop('disabled', true).attr('placeholder', videLabel);
+    resetAgentTicketSelection();
+    $search.prop('disabled', true).attr('placeholder', 'Aucun agent API disponible');
     $('#ticket_agent_dropdown').hide();
     return;
   }
@@ -1271,19 +1252,13 @@ function remplirAgentsTicket(groupeId, selectedAgentRef) {
 }
 
 function initAgentTicketAutocomplete() {
-  var groupeInit = oldGroupeType || $('#ticket_groupe_type').val();
-  if (groupeInit) {
-    remplirAgentsTicket(groupeInit, oldAgentRef || $('#ticket_agent_ref').val());
-  }
+  remplirAgentsTicket(oldAgentRef || $('#ticket_agent_ref').val());
 }
 
 $(document).ready(function() {
   $('#modalAddTicket').on('shown.bs.modal', function() {
     if ($('#ticket_id_usine').hasClass('select2-hidden-accessible')) {
       $('#ticket_id_usine').select2('destroy');
-    }
-    if ($('#ticket_groupe_type').hasClass('select2-hidden-accessible')) {
-      $('#ticket_groupe_type').select2('destroy');
     }
 
     initVehiculeTicketAutocomplete();
@@ -1329,15 +1304,16 @@ $(document).ready(function() {
       width: '100%'
     });
 
-    $('#ticket_groupe_type').select2({
-      theme: 'bootstrap-5',
-      dropdownParent: $('#modalAddTicket .modal-body'),
-      placeholder: '-- Sélectionner un groupe --',
-      allowClear: true,
-      width: '100%'
-    });
-
     syncParcColumnVisibility();
+
+    // Page Hévéas : préselectionner Hévéa s'il n'y a qu'un produit.
+    if (onlyLocauxTicket && !$('#ticket_produit_id').val()) {
+      var $opts = $('#ticket_produit_id option').filter(function() { return !!$(this).val(); });
+      if ($opts.length === 1) {
+        $('#ticket_produit_id').val($opts.first().val());
+      }
+    }
+
     if ($('#ticket_produit_id').val()) {
       onProduitChangeUsine();
       onProduitChange();
@@ -1346,10 +1322,6 @@ $(document).ready(function() {
       }
     }
     syncTicketSubmitButton();
-  });
-
-  $('#ticket_groupe_type').on('change', function() {
-    remplirAgentsTicket($(this).val(), null);
   });
 
   $('#ticket_agent_search').on('input', function() {
@@ -1648,7 +1620,7 @@ $(document).ready(function() {
   });
 
   $('#modalAddTicket').on('input change', 'input, select', syncTicketSubmitButton);
-  $('#ticket_id_usine, #ticket_groupe_type').on('change select2:select select2:clear', syncTicketSubmitButton);
+  $('#ticket_id_usine').on('change select2:select select2:clear', syncTicketSubmitButton);
 
   $('#ticket_id_pont').on('change select2:select', onPontChange);
   $('#ticket_produit_id').on('change', function() {

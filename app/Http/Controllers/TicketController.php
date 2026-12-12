@@ -95,6 +95,9 @@ class TicketController extends Controller
             $allTickets = $this->mergeLocalTicketsIntoList($allTickets);
         }
         $filteredTickets = $this->mesTicketsService->filterTickets($allTickets, $vehicule, $usine, $agent, $numero);
+        if ($onlyLocaux) {
+            $filteredTickets = $this->filtrerTicketsLocauxHevea($filteredTickets);
+        }
         if ($enAttenteOnly) {
             $filteredTickets = $this->mesTicketsService->filterTicketsNonValides($filteredTickets);
             $filteredTickets = $this->mesTicketsService->filtrerTicketsParType($filteredTickets, $typeTicket, $request);
@@ -686,7 +689,7 @@ class TicketController extends Controller
             ->orderBy('nom_groupe')
             ->get();
 
-        // Modal ticket : Groupe = PGF | Autres (agents API).
+        // Modal ticket : agents API (sans choix de groupe).
         $agentsPgfPourTicket = array_values(array_filter(
             $agentsApi,
             fn (array $a) => $this->particulierAgentsApiService->agentEstPgf($a)
@@ -699,6 +702,9 @@ class TicketController extends Controller
         $agentsParGroupe = $this->particulierAgentsApiService->agentsParTypePourSelect(
             $agentsPgfPourTicket,
             $agentsAutresPourTicket
+        );
+        $agentsApiPourTicket = $this->particulierAgentsApiService->mapAgentsApiPourSelect(
+            $agentsApi !== [] ? $agentsApi : array_merge($agentsPgfPourTicket, $agentsAutresPourTicket)
         );
 
         // Ponts gérables (depuis pont_etats)
@@ -764,8 +770,13 @@ class TicketController extends Controller
         }
         unset($ticket);
 
-        // Produits locaux
+        // Produits locaux (page Hévéas : uniquement Hévéa)
         $produitsLocaux = Produit::orderBy('nom')->get();
+        if ($onlyLocaux) {
+            $produitsLocaux = $produitsLocaux
+                ->filter(fn (Produit $produit) => $this->nomProduitEstHevea((string) $produit->nom))
+                ->values();
+        }
 
         // Usines par produit pour le select dynamique
         $usinesParProduit = app(UsinesParProduitService::class)->usinesParProduitPourSelect();
@@ -817,6 +828,7 @@ class TicketController extends Controller
             'agentsPgf' => $agentsPgf,
             'groupesParticuliers' => $groupesParticuliers,
             'agentsParGroupe' => $agentsParGroupe,
+            'agentsApiPourTicket' => $agentsApiPourTicket,
             'pontsGerables' => $pontsGerables,
             'tousLesPonts' => $tousLesPonts,
             'produitsLocaux' => $produitsLocaux,
@@ -1251,7 +1263,6 @@ class TicketController extends Controller
             'vehicule_id'          => ['nullable', 'integer', 'min:1'],
             'poids'                => ['nullable', 'numeric', 'min:0'],
             'id_usine'             => ['required', 'integer', 'min:1'],
-            'groupe_type'          => ['required', 'in:pgf,autres'],
             'agent_ref'            => ['required', 'string', 'regex:/^api:\d+$/'],
             'prix_unitaire'        => ['nullable', 'numeric', 'min:0'],
             'statut_ticket'        => ['nullable', 'in:soldé,non soldé'],
@@ -1332,15 +1343,34 @@ class TicketController extends Controller
             }
         }
 
-        $groupeType = (string) $validated['groupe_type'];
-        $agentsAutorises = $groupeType === 'autres'
-            ? $this->mesAgentsService->fetchAllAgents(['hors_pgf' => true], $request)
-            : array_values(array_filter(
-                $this->particulierAgentsApiService->fetchAll($request),
+        $agentsApi = $this->mesAgentsService->fetchAllAgents([], $request);
+        if ($agentsApi === []) {
+            $agentsApi = $this->particulierAgentsApiService->fetchAll($request);
+        }
+
+        if (! preg_match('/^api:(\d+)$/', (string) $validated['agent_ref'], $agentMatches)) {
+            return back()->withInput()->withErrors(['agent_ref' => 'Sélection d’agent invalide.']);
+        }
+        $idAgentApi = (int) $agentMatches[1];
+        $agentApi = collect($agentsApi)->first(
+            fn (array $a) => (int) ($a['id_agent'] ?? 0) === $idAgentApi
+        );
+        if (! is_array($agentApi)) {
+            return back()->withInput()->withErrors(['agent_ref' => 'Agent introuvable dans l’API.']);
+        }
+
+        $groupeType = $this->particulierAgentsApiService->agentEstPgf($agentApi) ? 'pgf' : 'autres';
+        $agentsAutorises = $groupeType === 'pgf'
+            ? array_values(array_filter(
+                $agentsApi,
                 fn (array $a) => $this->particulierAgentsApiService->agentEstPgf($a)
+            ))
+            : array_values(array_filter(
+                $agentsApi,
+                fn (array $a) => ! $this->particulierAgentsApiService->agentEstPgf($a)
             ));
-        if ($groupeType === 'pgf' && $agentsAutorises === []) {
-            $agentsAutorises = $this->particulierAgentsApiService->fetchAll($request);
+        if ($agentsAutorises === []) {
+            $agentsAutorises = $agentsApi;
         }
 
         $agent = $this->particulierAgentsApiService->resolveAgentForType(
@@ -2991,6 +3021,21 @@ class TicketController extends Controller
             $nomPont = $this->nomPontPourId($idPont);
         }
 
+        $produitId = $fiche?->produit_id ? (int) $fiche->produit_id : null;
+        $nomProduit = trim((string) ($fiche?->nom_produit ?? ''));
+        if (! $produitId || $nomProduit === '') {
+            $produitInfo = app(UsinesParProduitService::class)->produitPourUsine(
+                (int) ($ticket->id_usine ?? 0) ?: null,
+                $nomUsine !== '' ? $nomUsine : null
+            );
+            if ($produitInfo) {
+                $produitId = $produitId ?: (int) $produitInfo['produit_id'];
+                if ($nomProduit === '') {
+                    $nomProduit = (string) ($produitInfo['nom'] ?? '');
+                }
+            }
+        }
+
         return [
             'id_ticket' => (int) $ticket->id_ticket,
             'numero_ticket' => (string) ($ticket->numero_ticket ?? ''),
@@ -3005,6 +3050,8 @@ class TicketController extends Controller
             'nom_pont' => $nomPont,
             'id_agent' => (int) ($ticket->id_agent ?? $fiche?->id_agent ?? 0),
             'nom_agent' => $nomAgent !== '' ? $nomAgent : '-',
+            'produit_id' => $produitId,
+            'nom_produit' => $nomProduit !== '' ? $nomProduit : null,
             'prix_unitaire' => $ticket->prix_unitaire,
             'montant_paie' => $ticket->montant_paie,
             'statut_ticket' => $ticket->statut_ticket ?? 'non soldé',
@@ -3015,6 +3062,56 @@ class TicketController extends Controller
             'prix_unitaire_agent' => null,
             'montant_calcule' => null,
         ];
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $tickets
+     * @return list<array<string, mixed>>
+     */
+    private function filtrerTicketsLocauxHevea(array $tickets): array
+    {
+        $heveaIds = $this->produitIdsHevea();
+
+        return array_values(array_filter(
+            $tickets,
+            function (array $ticket) use ($heveaIds): bool {
+                $produitId = (int) ($ticket['produit_id'] ?? 0);
+                if ($produitId > 0 && in_array($produitId, $heveaIds, true)) {
+                    return true;
+                }
+
+                return $this->nomProduitEstHevea((string) ($ticket['nom_produit'] ?? ''));
+            }
+        ));
+    }
+
+    /**
+     * @return list<int>
+     */
+    private function produitIdsHevea(): array
+    {
+        return Produit::query()
+            ->get(['id', 'nom'])
+            ->filter(fn (Produit $produit) => $this->nomProduitEstHevea((string) $produit->nom))
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->values()
+            ->all();
+    }
+
+    private function nomProduitEstHevea(string $nomProduit): bool
+    {
+        $normalized = mb_strtolower(trim($nomProduit), 'UTF-8');
+        if ($normalized === '') {
+            return false;
+        }
+
+        $ascii = @iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $normalized);
+        $haystack = mb_strtolower((string) ($ascii !== false ? $ascii : $normalized), 'UTF-8');
+        // Windows iconv peut produire "h'evea" : on ne garde que les lettres.
+        $haystack = preg_replace('/[^a-z0-9]+/', '', $haystack) ?? $haystack;
+
+        return str_contains($haystack, 'hevea');
     }
 
     private function resolveNomAgentPourAffichage(array $ticketApi, ?Ticket $local, array $agentsById): string
