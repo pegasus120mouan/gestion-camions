@@ -155,12 +155,35 @@
         <div class="modal-body">
           <div class="mb-3">
             <label class="form-label">Pont <span class="text-danger">*</span></label>
-            <select name="pont_id" class="form-select" required>
+            @php
+              $pontFiltre = trim((string) request('pont', ''));
+              $pontIdPreselectionne = old('pont_id');
+              if ($pontIdPreselectionne === null && $pontFiltre !== '') {
+                $needle = mb_strtolower($pontFiltre, 'UTF-8');
+                foreach ($ponts as $p) {
+                  $haystack = mb_strtolower(trim((string) ($p['nom_pont'] ?? '')), 'UTF-8');
+                  if ($haystack !== '' && str_contains($haystack, $needle)) {
+                    $pontIdPreselectionne = $p['id_pont'] ?? null;
+                    break;
+                  }
+                }
+              }
+            @endphp
+            @php $pontVerrouille = $pontFiltre !== '' && $pontIdPreselectionne !== null; @endphp
+            @if($pontVerrouille)
+              <input type="hidden" name="pont_id" value="{{ $pontIdPreselectionne }}" />
+            @endif
+            <select id="appro_pont_id" class="form-select" @if($pontVerrouille) disabled style="background-color: #e9ecef;" @else name="pont_id" required @endif>
               <option value="">-- Sélectionner un pont --</option>
               @foreach($ponts as $pont)
-                <option value="{{ $pont['id_pont'] }}">{{ $pont['nom_pont'] }} ({{ $pont['code_pont'] }})</option>
+                <option value="{{ $pont['id_pont'] }}" @selected((string) $pontIdPreselectionne === (string) ($pont['id_pont'] ?? ''))>
+                  {{ $pont['nom_pont'] }} ({{ $pont['code_pont'] }})
+                </option>
               @endforeach
             </select>
+            @if($pontVerrouille)
+              <small class="text-muted">Pont verrouillé selon le filtre en cours.</small>
+            @endif
           </div>
           <div class="mb-3">
             <label class="form-label">Montant (FCFA) <span class="text-danger">*</span></label>
