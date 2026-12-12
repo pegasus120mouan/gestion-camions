@@ -336,6 +336,8 @@ Route::middleware('auth')->group(function () {
     Route::delete('/ponts/prix-unitaires/{prix}', [PrixUnitaireStockController::class, 'destroy'])->name('ponts.prix_unitaires.destroy');
     Route::get('/api/prix-unitaire-stock', [PrixUnitaireStockController::class, 'lookup'])->name('api.prix_unitaire_stock');
     Route::get('/ponts/{id_pont}/stock', [PontController::class, 'stock'])->name('ponts.stock');
+    Route::get('/ponts/{id_pont}/stock/mouvements-pdf', [PontController::class, 'imprimerMouvementsEntree'])->name('ponts.stock.mouvements_pdf');
+    Route::get('/ponts/{id_pont}/stock/mouvement-pdf/{kind}/{id}', [PontController::class, 'imprimerMouvementEntree'])->name('ponts.stock.mouvement_pdf');
     Route::post('/ponts/{id_pont}/stock', [PontController::class, 'storeStock'])->name('ponts.stock.store');
     Route::delete('/ponts/{id_pont}/stock/{stock_id}', [PontController::class, 'deleteStock'])->name('ponts.stock.delete');
     Route::post('/ponts/{id_pont}/stock/{stock_id}/etat', [PontController::class, 'toggleStockEtat'])->name('ponts.stock.etat');

@@ -377,9 +377,16 @@
 
     <!-- Tableau des mouvements de stock (entrées) -->
     <div class="card">
-      <div class="card-header d-flex justify-content-between align-items-center">
+      <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
         <h5 class="mb-0">Mouvements de stock (Entrées)</h5>
-        <span class="badge bg-light text-dark">{{ $nbMouvements ?? 0 }} mouvement(s)</span>
+        <div class="d-flex align-items-center gap-2">
+          <span class="badge bg-light text-dark">{{ $nbMouvements ?? 0 }} mouvement(s)</span>
+          <a href="{{ route('ponts.stock.mouvements_pdf', ['id_pont' => $pont['id_pont']]) }}"
+             class="btn btn-sm btn-outline-primary" target="_blank" rel="noopener"
+             title="Imprimer les mouvements en PDF PGF">
+            <i class="bx bx-printer me-1"></i>Imprimer
+          </a>
+        </div>
       </div>
       <div class="table-responsive">
         <table class="table table-hover">
@@ -448,17 +455,29 @@
                   @endif
                 </td>
                 <td>
-                  @if($m->kind === 'ouverture' && ($m->statut ?? '') === 'ouvert')
-                    <button class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#deleteStockModal{{ $m->stock_id }}">
-                      <i class="bx bx-trash"></i>
-                    </button>
-                  @elseif($m->kind === 'transfert')
-                    <span class="badge bg-warning text-dark" title="{{ $m->commentaire }}">
-                      <i class="bx bx-transfer"></i>
-                    </span>
-                  @else
-                    <span class="text-muted">-</span>
-                  @endif
+                  <div class="d-inline-flex align-items-center gap-1">
+                    @php
+                      $printId = $m->kind === 'ouverture'
+                        ? (int) ($m->stock_id ?? 0)
+                        : (int) ($m->entree_id ?? 0);
+                    @endphp
+                    @if($printId > 0 && in_array($m->kind, ['ouverture', 'entree', 'debit', 'transfert'], true))
+                      <a href="{{ route('ponts.stock.mouvement_pdf', ['id_pont' => $pont['id_pont'], 'kind' => $m->kind, 'id' => $printId]) }}"
+                         class="btn btn-sm btn-outline-primary" target="_blank" rel="noopener"
+                         title="Imprimer le reçu">
+                        <i class="bx bx-printer"></i>
+                      </a>
+                    @endif
+                    @if($m->kind === 'ouverture' && ($m->statut ?? '') === 'ouvert')
+                      <button class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#deleteStockModal{{ $m->stock_id }}">
+                        <i class="bx bx-trash"></i>
+                      </button>
+                    @elseif($m->kind === 'transfert')
+                      <span class="badge bg-warning text-dark" title="{{ $m->commentaire }}">
+                        <i class="bx bx-transfer"></i>
+                      </span>
+                    @endif
+                  </div>
                 </td>
               </tr>
             @empty

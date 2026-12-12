@@ -10,8 +10,10 @@ use App\Models\PrixUnitaireStock;
 use App\Models\Stock;
 use App\Models\Usine;
 use App\Services\TransfertGroupeService;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Http;
 
 class PontController extends Controller
@@ -468,6 +470,167 @@ class PontController extends Controller
             'prixUnitairesParProduit' => PrixUnitaireStock::cartePrixPourDate(now()),
             'prixUnitaireLookupUrl' => route('api.prix_unitaire_stock'),
         ]);
+    }
+
+    public function imprimerMouvementsEntree(int $id_pont)
+    {
+        return $this->streamPdfMouvementsEntree($id_pont, $this->construireMouvementsEntree($id_pont));
+    }
+
+    public function imprimerMouvementEntree(int $id_pont, string $kind, int $id)
+    {
+        $kind = strtolower(trim($kind));
+        if (! in_array($kind, ['ouverture', 'entree', 'debit', 'transfert'], true)) {
+            return redirect()
+                ->route('ponts.stock', ['id_pont' => $id_pont])
+                ->withErrors(['error' => 'Type de mouvement invalide.']);
+        }
+
+        $mouvements = $this->construireMouvementsEntree($id_pont)->filter(function ($m) use ($kind, $id) {
+            if (($m->kind ?? '') !== $kind) {
+                return false;
+            }
+            if ($kind === 'ouverture') {
+                return (int) ($m->stock_id ?? 0) === $id;
+            }
+
+            return (int) ($m->entree_id ?? 0) === $id;
+        })->values();
+
+        if ($mouvements->isEmpty()) {
+            return redirect()
+                ->route('ponts.stock', ['id_pont' => $id_pont])
+                ->withErrors(['error' => 'Mouvement introuvable.']);
+        }
+
+        return $this->streamPdfMouvementsEntree($id_pont, $mouvements, true);
+    }
+
+    /**
+     * @param  Collection<int, object>  $mouvements
+     */
+    private function streamPdfMouvementsEntree(int $idPont, Collection $mouvements, bool $individuel = false)
+    {
+        $pont = $this->fetchPontFromApi($idPont);
+        if (! $pont) {
+            return redirect()->route('ponts.index')->withErrors(['error' => 'Pont non trouvé.']);
+        }
+
+        $totalQuantite = (float) $mouvements->sum(fn ($m) => (float) ($m->quantite ?? 0));
+        $totalMontant = (float) $mouvements->sum(fn ($m) => (float) ($m->montant_total ?? 0));
+
+        $logoPath = public_path('img/logo/logo.png');
+        if (! file_exists($logoPath)) {
+            $logoPath = null;
+        }
+
+        if ($individuel) {
+            $m = $mouvements->first();
+            $logoPgf = public_path('img/logo/logo3.png');
+            if (! file_exists($logoPgf)) {
+                $logoPgf = $logoPath;
+            }
+            $pdf = Pdf::loadView('ponts.mouvement_ticket_pdf', [
+                'pont' => $pont,
+                'm' => $m,
+                'logoPath' => $logoPgf,
+            ]);
+            $pdf->setPaper('A4', 'portrait');
+            $code = preg_replace('/[^a-zA-Z0-9_-]+/', '_', (string) ($pont['code_pont'] ?? $idPont));
+            $filename = 'recu_stock_'.$code.'_'.now()->format('Ymd_His').'.pdf';
+
+            return $pdf->stream($filename);
+        }
+
+        $pdf = Pdf::loadView('ponts.mouvements_entree_pdf', [
+            'pont' => $pont,
+            'mouvements' => $mouvements,
+            'totalQuantite' => $totalQuantite,
+            'totalMontant' => $totalMontant,
+            'logoPath' => $logoPath,
+            'individuel' => false,
+        ]);
+        $pdf->setPaper('A4', 'landscape');
+
+        $code = preg_replace('/[^a-zA-Z0-9_-]+/', '_', (string) ($pont['code_pont'] ?? $idPont));
+        $filename = 'mouvements_stock_'.$code.'_'.now()->format('Ymd_His').'.pdf';
+
+        return $pdf->stream($filename);
+    }
+
+    /**
+     * @return Collection<int, object>
+     */
+    private function construireMouvementsEntree(int $idPont): Collection
+    {
+        $stocksEntree = Stock::where('id_pont', $idPont)->where('type', 'entree')->get();
+        $stockIds = $stocksEntree->pluck('id')->all();
+        $entreeIds = empty($stockIds)
+            ? collect()
+            : EntreeStock::query()->whereIn('stock_id', $stockIds)->pluck('id');
+        $etapesParEntree = $entreeIds->isEmpty()
+            ? collect()
+            : EtapeTransfertGroupe::query()
+                ->whereIn('entree_stock_id', $entreeIds)
+                ->with('ficheSortie')
+                ->get()
+                ->keyBy('entree_stock_id');
+
+        $mouvementsEntree = collect();
+        foreach ($stocksEntree as $stockItem) {
+            $mouvementsEntree->push((object) [
+                'kind' => 'ouverture',
+                'date' => $stockItem->date_mouvement,
+                'code' => $stockItem->code_stock,
+                'produit' => $stockItem->nom_produit,
+                'parc' => $stockItem->nom_parc,
+                'quantite' => (float) $stockItem->quantite,
+                'prix_unitaire' => (float) ($stockItem->prix_unitaire ?? 0),
+                'montant_total' => (float) ($stockItem->montant_total ?? 0),
+                'statut' => $stockItem->statut,
+                'label_type' => 'Ouverture stock',
+                'stock_id' => $stockItem->id,
+                'numero_ticket' => $stockItem->numero_ticket,
+                'nom' => $stockItem->nom,
+                'prenom' => $stockItem->prenom,
+                'contact' => $stockItem->contact,
+            ]);
+
+            foreach ($stockItem->entreesStock()->orderByDesc('date_entree')->orderByDesc('id')->get() as $entree) {
+                $etape = $etapesParEntree->get($entree->id);
+                $qte = (float) $entree->quantite;
+                $commentaire = (string) ($entree->commentaire ?? '');
+                $isDebit = $qte < 0 || str_starts_with($commentaire, 'Débit');
+                $isTransfert = ! $isDebit && (
+                    $etape !== null || str_starts_with($commentaire, 'Transfert groupé')
+                );
+
+                $mouvementsEntree->push((object) [
+                    'kind' => $isDebit ? 'debit' : ($isTransfert ? 'transfert' : 'entree'),
+                    'date' => $entree->date_entree,
+                    'code' => $stockItem->code_stock,
+                    'produit' => $stockItem->nom_produit,
+                    'parc' => $stockItem->nom_parc,
+                    'quantite' => $qte,
+                    'prix_unitaire' => (float) ($entree->prix_unitaire ?? 0),
+                    'montant_total' => (float) ($entree->montant_total ?? 0),
+                    'statut' => $stockItem->statut,
+                    'label_type' => $isDebit
+                        ? 'Débit transfert'
+                        : ($isTransfert ? 'Transfert groupé' : 'Entrée complémentaire'),
+                    'stock_id' => $stockItem->id,
+                    'entree_id' => $entree->id,
+                    'numero_ticket' => $entree->numero_ticket,
+                    'nom' => $entree->nom,
+                    'prenom' => $entree->prenom,
+                    'contact' => $entree->contact,
+                ]);
+            }
+        }
+
+        return $mouvementsEntree
+            ->sortByDesc(fn ($m) => ($m->date ? Carbon::parse($m->date)->format('Y-m-d') : '1970-01-01') . '-' . ($m->entree_id ?? $m->stock_id))
+            ->values();
     }
 
     public function storeStock(Request $request, int $id_pont)
