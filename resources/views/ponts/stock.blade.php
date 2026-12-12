@@ -381,12 +381,51 @@
         <h5 class="mb-0">Mouvements de stock (Entrées)</h5>
         <div class="d-flex align-items-center gap-2">
           <span class="badge bg-light text-dark">{{ $nbMouvements ?? 0 }} mouvement(s)</span>
-          <a href="{{ route('ponts.stock.mouvements_pdf', ['id_pont' => $pont['id_pont']]) }}"
+          <a href="{{ route('ponts.stock.mouvements_pdf', array_filter([
+                'id_pont' => $pont['id_pont'],
+                'nom' => $filtreNom ?? null,
+                'prenom' => $filtrePrenom ?? null,
+                'contact' => $filtreContact ?? null,
+                'date_debut' => $filtreDateDebut ?? null,
+                'date_fin' => $filtreDateFin ?? null,
+             ])) }}"
              class="btn btn-sm btn-outline-primary" target="_blank" rel="noopener"
              title="Imprimer les mouvements en PDF PGF">
             <i class="bx bx-printer me-1"></i>Imprimer
           </a>
         </div>
+      </div>
+      <div class="card-body border-bottom py-3">
+        <form method="GET" action="{{ route('ponts.stock', ['id_pont' => $pont['id_pont']]) }}" class="row g-2 align-items-end">
+          <div class="col-md-2">
+            <label class="form-label mb-1">Nom</label>
+            <input type="text" name="nom" class="form-control form-control-sm" value="{{ $filtreNom ?? '' }}" placeholder="Nom">
+          </div>
+          <div class="col-md-2">
+            <label class="form-label mb-1">Prénom</label>
+            <input type="text" name="prenom" class="form-control form-control-sm" value="{{ $filtrePrenom ?? '' }}" placeholder="Prénom">
+          </div>
+          <div class="col-md-2">
+            <label class="form-label mb-1">Contact</label>
+            <input type="text" name="contact" class="form-control form-control-sm" value="{{ $filtreContact ?? '' }}" placeholder="Contact">
+          </div>
+          <div class="col-md-2">
+            <label class="form-label mb-1">Début</label>
+            <input type="date" name="date_debut" class="form-control form-control-sm" value="{{ $filtreDateDebut ?? '' }}">
+          </div>
+          <div class="col-md-2">
+            <label class="form-label mb-1">Fin</label>
+            <input type="date" name="date_fin" class="form-control form-control-sm" value="{{ $filtreDateFin ?? '' }}">
+          </div>
+          <div class="col-md-2 d-flex gap-2">
+            <button type="submit" class="btn btn-sm btn-primary flex-grow-1">
+              <i class="bx bx-search"></i> Rechercher
+            </button>
+            <a href="{{ route('ponts.stock', ['id_pont' => $pont['id_pont']]) }}" class="btn btn-sm btn-outline-secondary" title="Réinitialiser">
+              <i class="bx bx-x"></i>
+            </a>
+          </div>
+        </form>
       </div>
       <div class="table-responsive">
         <table class="table table-hover">

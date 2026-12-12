@@ -342,6 +342,21 @@ class PontController extends Controller
             ->sortByDesc(fn ($m) => ($m->date ? Carbon::parse($m->date)->format('Y-m-d') : '1970-01-01') . '-' . ($m->entree_id ?? $m->stock_id))
             ->values();
 
+        $filtreNom = trim((string) $request->query('nom', ''));
+        $filtrePrenom = trim((string) $request->query('prenom', ''));
+        $filtreContact = trim((string) $request->query('contact', ''));
+        $filtreDateDebut = trim((string) $request->query('date_debut', ''));
+        $filtreDateFin = trim((string) $request->query('date_fin', ''));
+
+        $mouvementsEntree = $this->filtrerMouvementsEntree(
+            $mouvementsEntree,
+            $filtreNom,
+            $filtrePrenom,
+            $filtreContact,
+            $filtreDateDebut,
+            $filtreDateFin
+        );
+
         $nbMouvements = $mouvementsEntree->count();
 
         // Sorties : fiches déchargées + chargements groupés + reprises de transferts
@@ -462,6 +477,11 @@ class PontController extends Controller
             'mouvementsEntree' => $mouvementsEntree,
             'mouvementsSortie' => $mouvementsSortie,
             'nbMouvements' => $nbMouvements,
+            'filtreNom' => $filtreNom,
+            'filtrePrenom' => $filtrePrenom,
+            'filtreContact' => $filtreContact,
+            'filtreDateDebut' => $filtreDateDebut,
+            'filtreDateFin' => $filtreDateFin,
             'solde' => $solde,
             'depensesPont' => $depensesPont,
             'totalDepensesPont' => $totalDepensesPont,
@@ -472,9 +492,18 @@ class PontController extends Controller
         ]);
     }
 
-    public function imprimerMouvementsEntree(int $id_pont)
+    public function imprimerMouvementsEntree(Request $request, int $id_pont)
     {
-        return $this->streamPdfMouvementsEntree($id_pont, $this->construireMouvementsEntree($id_pont));
+        $mouvements = $this->filtrerMouvementsEntree(
+            $this->construireMouvementsEntree($id_pont),
+            trim((string) $request->query('nom', '')),
+            trim((string) $request->query('prenom', '')),
+            trim((string) $request->query('contact', '')),
+            trim((string) $request->query('date_debut', '')),
+            trim((string) $request->query('date_fin', ''))
+        );
+
+        return $this->streamPdfMouvementsEntree($id_pont, $mouvements);
     }
 
     public function imprimerMouvementEntree(int $id_pont, string $kind, int $id)
@@ -556,6 +585,73 @@ class PontController extends Controller
         $filename = 'mouvements_stock_'.$code.'_'.now()->format('Ymd_His').'.pdf';
 
         return $pdf->stream($filename);
+    }
+
+    /**
+     * @param  Collection<int, object>  $mouvements
+     * @return Collection<int, object>
+     */
+    private function filtrerMouvementsEntree(
+        Collection $mouvements,
+        string $nom = '',
+        string $prenom = '',
+        string $contact = '',
+        string $dateDebut = '',
+        string $dateFin = ''
+    ): Collection {
+        $nom = mb_strtolower($nom, 'UTF-8');
+        $prenom = mb_strtolower($prenom, 'UTF-8');
+        $contact = mb_strtolower($contact, 'UTF-8');
+
+        $debut = null;
+        $fin = null;
+        try {
+            if ($dateDebut !== '') {
+                $debut = Carbon::parse($dateDebut)->startOfDay();
+            }
+        } catch (\Throwable $e) {
+            $debut = null;
+        }
+        try {
+            if ($dateFin !== '') {
+                $fin = Carbon::parse($dateFin)->endOfDay();
+            }
+        } catch (\Throwable $e) {
+            $fin = null;
+        }
+
+        return $mouvements
+            ->filter(function ($m) use ($nom, $prenom, $contact, $debut, $fin) {
+                if ($nom !== '' && ! str_contains(mb_strtolower((string) ($m->nom ?? ''), 'UTF-8'), $nom)) {
+                    return false;
+                }
+                if ($prenom !== '' && ! str_contains(mb_strtolower((string) ($m->prenom ?? ''), 'UTF-8'), $prenom)) {
+                    return false;
+                }
+                if ($contact !== '' && ! str_contains(mb_strtolower((string) ($m->contact ?? ''), 'UTF-8'), $contact)) {
+                    return false;
+                }
+
+                if ($debut !== null || $fin !== null) {
+                    if (empty($m->date)) {
+                        return false;
+                    }
+                    try {
+                        $date = Carbon::parse($m->date);
+                    } catch (\Throwable $e) {
+                        return false;
+                    }
+                    if ($debut !== null && $date->lt($debut)) {
+                        return false;
+                    }
+                    if ($fin !== null && $date->gt($fin)) {
+                        return false;
+                    }
+                }
+
+                return true;
+            })
+            ->values();
     }
 
     /**

@@ -176,8 +176,8 @@
 
             <div class="col-md-6">
               <label class="form-label">Pont de provenance <span class="text-danger">*</span></label>
-              <select name="id_pont_source" id="tp_pont_source" class="form-select" required>
-                <option value="">-- Choisir un pont --</option>
+              <select name="id_pont_source" id="tp_pont_source" class="form-select js-select2-pont-transfert" required data-placeholder="-- Rechercher un pont --">
+                <option value="">-- Rechercher un pont --</option>
                 @foreach($ponts as $pont)
                   <option value="{{ $pont['id'] }}"
                     data-nom="{{ $pont['nom'] }}"
@@ -190,6 +190,7 @@
               </select>
               <input type="hidden" name="nom_pont_source" id="tp_nom_pont_source" value="{{ old('nom_pont_source') }}">
               <input type="hidden" name="code_pont_source" id="tp_code_pont_source" value="{{ old('code_pont_source') }}">
+              <div class="form-text">Tapez pour rechercher un pont.</div>
             </div>
             <div class="col-md-6">
               <label class="form-label">Parc source <span class="text-danger" id="tp_parc_source_req">*</span></label>
@@ -209,8 +210,8 @@
 
             <div class="col-md-6">
               <label class="form-label">Pont de destination <span class="text-danger">*</span></label>
-              <select name="id_pont_destination" id="tp_pont_destination" class="form-select" required>
-                <option value="">-- Choisir un pont --</option>
+              <select name="id_pont_destination" id="tp_pont_destination" class="form-select js-select2-pont-transfert" required data-placeholder="-- Rechercher un pont --">
+                <option value="">-- Rechercher un pont --</option>
                 @foreach($ponts as $pont)
                   <option value="{{ $pont['id'] }}"
                     data-nom="{{ $pont['nom'] }}"
@@ -223,6 +224,7 @@
               </select>
               <input type="hidden" name="nom_pont_destination" id="tp_nom_pont_destination" value="{{ old('nom_pont_destination') }}">
               <input type="hidden" name="code_pont_destination" id="tp_code_pont_destination" value="{{ old('code_pont_destination') }}">
+              <div class="form-text">Tapez pour rechercher un pont.</div>
             </div>
             <div class="col-md-6">
               <label class="form-label">Parc / stock destination <span class="text-danger">*</span></label>
@@ -439,6 +441,17 @@ document.addEventListener('DOMContentLoaded', function () {
     }
   }
 
+  function onPontSourceChange() {
+    syncPontHidden(pontSource, 'tp_nom_pont_source', 'tp_code_pont_source');
+    remplirParcsSource(pontSource.value);
+    chargerStocksSource();
+  }
+
+  function onPontDestChange() {
+    syncPontHidden(pontDest, 'tp_nom_pont_destination', 'tp_code_pont_destination');
+    chargerStocks(pontDest.value, stockDest);
+  }
+
   if (window.jQuery) {
     $('#tp_vehicule').select2({
       theme: 'bootstrap-5',
@@ -450,27 +463,39 @@ document.addEventListener('DOMContentLoaded', function () {
       var opt = this.options[this.selectedIndex];
       vehiculeId.value = opt && opt.dataset.vehiculeId ? opt.dataset.vehiculeId : '';
     });
+
+    $('.js-select2-pont-transfert').each(function () {
+      var $el = $(this);
+      if ($el.hasClass('select2-hidden-accessible')) {
+        return;
+      }
+      $el.select2({
+        theme: 'bootstrap-5',
+        dropdownParent: $('#modalCreateTransfertPont'),
+        width: '100%',
+        placeholder: $el.data('placeholder') || '-- Rechercher un pont --',
+        allowClear: true,
+        language: {
+          noResults: function () { return 'Aucun pont trouvé'; },
+          searching: function () { return 'Recherche…'; }
+        }
+      });
+    });
+
+    $('#tp_pont_source').on('change select2:select select2:clear', onPontSourceChange);
+    $('#tp_pont_destination').on('change select2:select select2:clear', onPontDestChange);
   } else if (vehiculeSelect) {
     vehiculeSelect.addEventListener('change', function () {
       var opt = this.options[this.selectedIndex];
       vehiculeId.value = opt && opt.dataset.vehiculeId ? opt.dataset.vehiculeId : '';
     });
+    pontSource.addEventListener('change', onPontSourceChange);
+    pontDest.addEventListener('change', onPontDestChange);
   }
 
   produitSelect.addEventListener('change', function () {
     chargerStocksSource();
     chargerStocks(pontDest.value, stockDest);
-  });
-
-  pontSource.addEventListener('change', function () {
-    syncPontHidden(pontSource, 'tp_nom_pont_source', 'tp_code_pont_source');
-    remplirParcsSource(this.value);
-    chargerStocksSource();
-  });
-
-  pontDest.addEventListener('change', function () {
-    syncPontHidden(pontDest, 'tp_nom_pont_destination', 'tp_code_pont_destination');
-    chargerStocks(this.value, stockDest);
   });
 
   parcSource.addEventListener('change', lierStockSource);
