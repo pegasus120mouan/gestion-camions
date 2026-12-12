@@ -615,7 +615,7 @@
             <input type="text" name="contact" class="form-control" placeholder="Numéro de téléphone" value="{{ old('contact') }}" />
           </div>
           <div class="mb-3">
-            <label class="form-label">Quantité (kg) <span class="text-danger">*</span></label>
+            <label class="form-label">Poids Net (kg) <span class="text-danger">*</span></label>
             <input type="number" name="quantite" id="stock_quantite" class="form-control" placeholder="Ex: 5000" min="0" required onchange="calculerMontantStock()" oninput="calculerMontantStock()" />
           </div>
           <div class="mb-3">
@@ -834,7 +834,7 @@
             <input type="text" name="contact" class="form-control" placeholder="Numéro de téléphone" value="{{ $entree->contact }}" />
           </div>
           <div class="mb-3">
-            <label class="form-label">Quantité (kg) <span class="text-danger">*</span></label>
+            <label class="form-label">Poids Net (kg) <span class="text-danger">*</span></label>
             <input type="number" name="quantite" class="form-control" value="{{ $entree->quantite }}" min="0" step="0.01" required />
           </div>
           <div class="mb-3">
@@ -923,7 +923,7 @@
             <input type="text" name="contact" class="form-control" placeholder="Numéro de téléphone" value="{{ old('contact') }}" />
           </div>
           <div class="mb-3">
-            <label class="form-label">Quantité (kg) <span class="text-danger">*</span></label>
+            <label class="form-label">Poids Net (kg) <span class="text-danger">*</span></label>
             <input type="number" name="quantite" class="form-control entree-quantite" data-stock="{{ $stockItem->id }}" placeholder="Ex: 5000" min="0" step="0.01" required />
           </div>
           @php
