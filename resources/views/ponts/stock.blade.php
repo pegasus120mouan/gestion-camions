@@ -841,10 +841,6 @@
             <label class="form-label">Date d'entrée <span class="text-danger">*</span></label>
             <input type="date" name="date_entree" class="form-control" value="{{ $entree->date_entree ? $entree->date_entree->format('Y-m-d') : '' }}" required />
           </div>
-          <div class="mb-3">
-            <label class="form-label">Commentaire</label>
-            <textarea name="commentaire" class="form-control" rows="2">{{ $entree->commentaire }}</textarea>
-          </div>
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Annuler</button>
@@ -956,10 +952,6 @@
           <div class="mb-3">
             <label class="form-label">Date d'entrée <span class="text-danger">*</span></label>
             <input type="date" name="date_entree" class="form-control entree-date" data-stock="{{ $stockItem->id }}" value="{{ date('Y-m-d') }}" required />
-          </div>
-          <div class="mb-3">
-            <label class="form-label">Commentaire</label>
-            <textarea name="commentaire" class="form-control" rows="2" placeholder="Optionnel..."></textarea>
           </div>
         </div>
         <div class="modal-footer">
