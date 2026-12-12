@@ -767,6 +767,78 @@ class MesAgentsService
     }
 
     /**
+     * Agent associé à chaque pont (pont_bascule.id_agent), pour présélection formulaire.
+     *
+     * @return array<string, array{id: string, label: string}>  clé = id_pont
+     */
+    public function agentParPontPourSelect(): array
+    {
+        $connection = $this->databaseResolver->connection()
+            ?? $this->databaseResolver->connectionForAuth();
+
+        if ($connection === null || ! Schema::connection($connection)->hasTable('pont_bascule')) {
+            return [];
+        }
+
+        try {
+            $rows = DB::connection($connection)
+                ->table('pont_bascule')
+                ->select(['id_pont', 'id_agent', 'gerant'])
+                ->whereNotNull('id_agent')
+                ->where('id_agent', '>', 0)
+                ->get();
+        } catch (\Throwable $e) {
+            return [];
+        }
+
+        if ($rows->isEmpty()) {
+            return [];
+        }
+
+        $agentIds = $rows->pluck('id_agent')->map(fn ($id) => (int) $id)->unique()->filter()->values()->all();
+        $agentsById = [];
+
+        if ($agentIds !== [] && Schema::connection($connection)->hasTable('agents')) {
+            try {
+                $agentsById = DB::connection($connection)
+                    ->table('agents')
+                    ->whereIn('id_agent', $agentIds)
+                    ->get(['id_agent', 'nom', 'prenom', 'numero_agent'])
+                    ->keyBy(fn ($row) => (int) ($row->id_agent ?? 0))
+                    ->all();
+            } catch (\Throwable $e) {
+                $agentsById = [];
+            }
+        }
+
+        $map = [];
+        foreach ($rows as $row) {
+            $idPont = (int) ($row->id_pont ?? 0);
+            $idAgent = (int) ($row->id_agent ?? 0);
+            if ($idPont <= 0 || $idAgent <= 0 || isset($map[(string) $idPont])) {
+                continue;
+            }
+
+            $agent = $agentsById[$idAgent] ?? null;
+            $numero = trim((string) ($agent->numero_agent ?? ''));
+            $nom = trim(trim((string) ($agent->nom ?? '')).' '.trim((string) ($agent->prenom ?? '')));
+            if ($nom === '') {
+                $nom = trim((string) ($row->gerant ?? ''));
+            }
+            $label = $numero !== '' && $nom !== ''
+                ? $numero.' — '.$nom
+                : ($nom !== '' ? $nom : ('Agent #'.$idAgent));
+
+            $map[(string) $idPont] = [
+                'id' => 'api:'.$idAgent,
+                'label' => $label,
+            ];
+        }
+
+        return $map;
+    }
+
+    /**
      * Ponts gérés par un agent (table Unipalm pont_bascule).
      *
      * @return list<array{id: int, code: string, nom: string, label: string, gerant: string, gerable: bool, solde: float}>

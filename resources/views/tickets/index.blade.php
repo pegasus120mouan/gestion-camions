@@ -803,14 +803,12 @@
           <div class="row" id="row_pont_ticket">
             <div class="col-md-12 mb-3">
               <label class="form-label">Pont</label>
-              <select name="id_pont" id="ticket_id_pont" class="form-select">
-                <option value="" data-gerable="0">-- Aucun pont --</option>
-                @foreach($tousLesPonts ?? [] as $pont)
-                  <option value="{{ $pont['id_pont'] }}" data-gerable="{{ $pont['gerable'] ? '1' : '0' }}" data-starred="{{ $pont['gerable'] ? '1' : '0' }}" @selected(old('id_pont') == ($pont['id_pont'] ?? null))>
-                    {{ $pont['nom_pont'] ?? '' }} ({{ $pont['code_pont'] ?? '' }}){{ $pont['gerable'] ? ' ★' : '' }}
-                  </option>
-                @endforeach
-              </select>
+              <div class="position-relative">
+                <input type="text" id="ticket_pont_search" class="form-control" placeholder="Tapez le nom ou le code du pont..." autocomplete="off" value="" />
+                <div id="ticket_pont_dropdown" class="dropdown-menu w-100 shadow-sm" style="max-height: 250px; overflow-y: auto; display: none;"></div>
+              </div>
+              <input type="hidden" name="id_pont" id="ticket_id_pont" value="{{ old('id_pont') }}" />
+              <small class="text-muted">Saisissez quelques caractères puis choisissez un pont dans la liste.</small>
             </div>
           </div>
           {{-- Ligne 4 : Produit + Parc (parc conditionnel si pont gérable) --}}
@@ -912,12 +910,42 @@
   </div>
 </div>
 
+@php
+  $pontsTicketJs = collect($tousLesPonts ?? [])->map(function ($p) {
+      $nom = trim((string) ($p['nom_pont'] ?? ''));
+      $code = trim((string) ($p['code_pont'] ?? ''));
+      $gerable = ! empty($p['gerable']);
+      $label = $nom;
+      if ($code !== '') {
+          $label .= ' ('.$code.')';
+      }
+      if ($gerable) {
+          $label .= ' ★';
+      }
+
+      return [
+          'id' => (string) ($p['id_pont'] ?? ''),
+          'label' => $label,
+          'nom' => $nom,
+          'code' => $code,
+          'gerable' => $gerable,
+      ];
+  })->filter(fn ($p) => ($p['id'] ?? '') !== '' && ($p['label'] ?? '') !== '')->values()->all();
+
+  $vehiculesTicketJs = collect($vehiculesApi ?? [])->map(function ($v) {
+      return [
+          'matricule' => $v['matricule_vehicule'] ?? '',
+          'id' => $v['vehicules_id'] ?? '',
+      ];
+  })->filter(fn ($v) => ($v['matricule'] ?? '') !== '')->values()->all();
+@endphp
 <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
 <script>
 var agentsParGroupe = @json($agentsParGroupe ?? []);
 var agentsApiPourTicket = @json($agentsApiPourTicket ?? []);
 var agentsTicketCourants = Array.isArray(agentsApiPourTicket) ? agentsApiPourTicket.slice() : [];
+var agentParPont = @json($agentParPont ?? []);
 var oldAgentRef = @json(old('agent_ref'));
 var onlyLocauxTicket = @json(!empty($onlyLocaux));
 var oldMatriculeVehicule = @json(old('matricule_vehicule'));
@@ -925,19 +953,12 @@ var oldVehiculeId = @json(old('vehicule_id'));
 var oldPontId = @json(old('id_pont'));
 var oldProduitId = @json(old('produit_id'));
 var oldParcId = @json(old('parc_id'));
-var pontGerableParId = @json(
-  collect($tousLesPonts ?? [])->mapWithKeys(function ($p) {
-    return [(string) ($p['id_pont'] ?? 0) => (bool) ($p['gerable'] ?? false)];
-  })->all()
-);
-var vehiculesTicket = @json(
-  collect($vehiculesApi ?? [])->map(function ($v) {
-    return [
-      'matricule' => $v['matricule_vehicule'] ?? '',
-      'id' => $v['vehicules_id'] ?? '',
-    ];
-  })->filter(fn ($v) => ($v['matricule'] ?? '') !== '')->values()
-);
+var pontsTicket = @json($pontsTicketJs);
+var pontGerableParId = {};
+pontsTicket.forEach(function(p) {
+  pontGerableParId[String(p.id)] = !!p.gerable;
+});
+var vehiculesTicket = @json($vehiculesTicketJs);
 var vehiculesTicketMap = {};
 vehiculesTicket.forEach(function(v) {
   vehiculesTicketMap[v.matricule] = v.id;
@@ -1255,6 +1276,105 @@ function initAgentTicketAutocomplete() {
   remplirAgentsTicket(oldAgentRef || $('#ticket_agent_ref').val());
 }
 
+function syncAgentDepuisPont() {
+  var idPont = $('#ticket_id_pont').val();
+  if (!idPont) {
+    return;
+  }
+
+  var agentInfo = agentParPont[String(idPont)] || agentParPont[idPont] || null;
+  if (!agentInfo || !agentInfo.id) {
+    return;
+  }
+
+  // S'assurer que l'agent du pont est dans la liste de suggestions.
+  var exists = agentsTicketCourants.some(function(a) {
+    return String(a.id) === String(agentInfo.id);
+  });
+  if (!exists) {
+    agentsTicketCourants.push({
+      id: agentInfo.id,
+      label: agentInfo.label || agentInfo.id
+    });
+  }
+
+  selectAgentTicket(agentInfo.id, agentInfo.label || agentLabelParRef(agentInfo.id) || agentInfo.id);
+}
+
+function pontLabelParId(idPont) {
+  if (!idPont) return '';
+  for (var i = 0; i < pontsTicket.length; i++) {
+    if (String(pontsTicket[i].id) === String(idPont)) {
+      return pontsTicket[i].label;
+    }
+  }
+  return '';
+}
+
+function resetPontTicketSelection() {
+  $('#ticket_id_pont').val('');
+  $('#ticket_pont_search').val('');
+}
+
+function selectPontTicket(idPont, label) {
+  $('#ticket_id_pont').val(idPont || '');
+  $('#ticket_pont_search').val(label || '');
+  $('#ticket_pont_dropdown').hide();
+  if (typeof window.handlePontTicketChange === 'function') {
+    window.handlePontTicketChange();
+  } else {
+    syncAgentDepuisPont();
+  }
+  syncTicketSubmitButton();
+}
+
+function renderPontsTicketDropdown() {
+  var search = $('#ticket_pont_search').val().trim().toLowerCase();
+  var $dropdown = $('#ticket_pont_dropdown');
+  $dropdown.empty();
+
+  if (!search) {
+    $dropdown.hide();
+    return;
+  }
+
+  var matches = pontsTicket.filter(function(p) {
+    return (p.label || '').toLowerCase().indexOf(search) !== -1
+      || (p.nom || '').toLowerCase().indexOf(search) !== -1
+      || (p.code || '').toLowerCase().indexOf(search) !== -1;
+  }).slice(0, 50);
+
+  if (matches.length === 0) {
+    $dropdown.append('<span class="dropdown-item text-muted disabled">Aucun pont trouvé</span>');
+  } else {
+    matches.forEach(function(p) {
+      var safeLabel = $('<div>').text(p.label).html();
+      var starred = safeLabel.indexOf('★') !== -1
+        ? safeLabel.replace('★', '<span style="color:red;">★</span>')
+        : safeLabel;
+      $dropdown.append(
+        '<a href="#" class="dropdown-item ticket-pont-option" data-pont-id="' +
+        $('<div>').text(p.id).html() +
+        '" data-pont-label="' +
+        $('<div>').text(p.label).html() +
+        '">' + starred + '</a>'
+      );
+    });
+  }
+
+  $dropdown.show();
+}
+
+function initPontTicketAutocomplete() {
+  if (oldPontId) {
+    var label = pontLabelParId(oldPontId);
+    if (label) {
+      $('#ticket_id_pont').val(String(oldPontId));
+      $('#ticket_pont_search').val(label);
+    }
+  }
+}
+
 $(document).ready(function() {
   $('#modalAddTicket').on('shown.bs.modal', function() {
     if ($('#ticket_id_usine').hasClass('select2-hidden-accessible')) {
@@ -1263,35 +1383,7 @@ $(document).ready(function() {
 
     initVehiculeTicketAutocomplete();
     initAgentTicketAutocomplete();
-
-    if ($('#ticket_id_pont').hasClass('select2-hidden-accessible')) {
-      $('#ticket_id_pont').select2('destroy');
-    }
-    $('#ticket_id_pont').select2({
-      theme: 'bootstrap-5',
-      dropdownParent: $('#modalAddTicket .modal-body'),
-      placeholder: '-- Aucun pont --',
-      allowClear: true,
-      width: '100%',
-      templateResult: function(option) {
-        var text = option.text || '';
-        if (text.indexOf('★') !== -1) {
-          var safe = text.replace(/[&<>"]/g, function(c){return({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]);});
-          var html = safe.replace('★', '<span style="color:red;">★</span>');
-          return $('' + html + '');
-        }
-        return option.text;
-      },
-      templateSelection: function(option) {
-        var text = option.text || '';
-        if (text.indexOf('★') !== -1) {
-          var safe = text.replace(/[&<>"]/g, function(c){return({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]);});
-          var html = safe.replace('★', '<span style="color:red;">★</span>');
-          return $('' + html + '');
-        }
-        return option.text;
-      }
-    });
+    initPontTicketAutocomplete();
 
     if ($('#ticket_id_usine').hasClass('select2-hidden-accessible')) {
       $('#ticket_id_usine').select2('destroy');
@@ -1320,6 +1412,11 @@ $(document).ready(function() {
       if (oldParcId) {
         $('#ticket_parc_id').val(String(oldParcId));
       }
+    }
+
+    // Pont déjà choisi → agent associé
+    if (!oldAgentRef && $('#ticket_id_pont').val()) {
+      syncAgentDepuisPont();
     }
     syncTicketSubmitButton();
   });
@@ -1568,17 +1665,6 @@ $(document).ready(function() {
     return false;
   }
 
-  function onPontChange() {
-    var $produit = $('#ticket_produit_id');
-    var $parc = $('#ticket_parc_id');
-
-    $produit.val('');
-    $parc.empty().append('<option value="">-- Sélectionner d\'abord un produit --</option>').prop('disabled', true);
-    onProduitChangeUsine();
-    syncParcColumnVisibility();
-    onProduitChange();
-  }
-
   function onProduitChange() {
     var idPont = $('#ticket_id_pont').val();
     var gerable = pontEstGerable();
@@ -1614,6 +1700,20 @@ $(document).ready(function() {
     syncParcObligatoire();
   }
 
+  function onPontChange() {
+    var $produit = $('#ticket_produit_id');
+    var $parc = $('#ticket_parc_id');
+
+    $produit.val('');
+    $parc.empty().append('<option value="">-- Sélectionner d\'abord un produit --</option>').prop('disabled', true);
+    onProduitChangeUsine();
+    syncParcColumnVisibility();
+    onProduitChange();
+    syncAgentDepuisPont();
+  }
+
+  window.handlePontTicketChange = onPontChange;
+
   $('#ticket_parc_id').on('change', function() {
     $(this).removeClass('is-invalid');
     syncTicketSubmitButton();
@@ -1622,7 +1722,27 @@ $(document).ready(function() {
   $('#modalAddTicket').on('input change', 'input, select', syncTicketSubmitButton);
   $('#ticket_id_usine').on('change select2:select select2:clear', syncTicketSubmitButton);
 
-  $('#ticket_id_pont').on('change select2:select', onPontChange);
+  $('#ticket_pont_search').on('input', function() {
+    if ($('#ticket_id_pont').val()) {
+      $('#ticket_id_pont').val('');
+      onPontChange();
+    }
+    renderPontsTicketDropdown();
+    syncTicketSubmitButton();
+  });
+  $('#ticket_pont_search').on('focus', function() {
+    renderPontsTicketDropdown();
+  });
+  $(document).on('mousedown', '.ticket-pont-option', function(e) {
+    e.preventDefault();
+    selectPontTicket($(this).attr('data-pont-id'), $(this).attr('data-pont-label'));
+  });
+  $(document).on('click', function(e) {
+    if (!$(e.target).closest('#ticket_pont_search, #ticket_pont_dropdown').length) {
+      $('#ticket_pont_dropdown').hide();
+    }
+  });
+
   $('#ticket_produit_id').on('change', function() {
     onProduitChange();
     onProduitChangeUsine();

@@ -706,6 +706,7 @@ class TicketController extends Controller
         $agentsApiPourTicket = $this->particulierAgentsApiService->mapAgentsApiPourSelect(
             $agentsApi !== [] ? $agentsApi : array_merge($agentsPgfPourTicket, $agentsAutresPourTicket)
         );
+        $agentParPont = $this->mesAgentsService->agentParPontPourSelect();
 
         // Ponts gérables (depuis pont_etats)
         $pontEtatsGerables = PontEtat::where('gerable', true)->get();
@@ -829,6 +830,7 @@ class TicketController extends Controller
             'groupesParticuliers' => $groupesParticuliers,
             'agentsParGroupe' => $agentsParGroupe,
             'agentsApiPourTicket' => $agentsApiPourTicket,
+            'agentParPont' => $agentParPont,
             'pontsGerables' => $pontsGerables,
             'tousLesPonts' => $tousLesPonts,
             'produitsLocaux' => $produitsLocaux,
