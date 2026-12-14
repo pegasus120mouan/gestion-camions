@@ -332,7 +332,26 @@
                           @endif
 
                           <div class="mb-3">
-                            <label class="form-label">Quantité (kg) <span class="text-danger">*</span></label>
+                            <label class="form-label">N° Ticket</label>
+                            <input type="text" name="numero_ticket" class="form-control" placeholder="Ex: TCK-2026-001" value="{{ old('numero_ticket') }}" maxlength="100">
+                          </div>
+                          <div class="row">
+                            <div class="col-md-6 mb-3">
+                              <label class="form-label">Nom</label>
+                              <input type="text" name="nom" class="form-control" placeholder="Nom" value="{{ old('nom') }}" maxlength="100">
+                            </div>
+                            <div class="col-md-6 mb-3">
+                              <label class="form-label">Prénom</label>
+                              <input type="text" name="prenom" class="form-control" placeholder="Prénom" value="{{ old('prenom') }}" maxlength="150">
+                            </div>
+                          </div>
+                          <div class="mb-3">
+                            <label class="form-label">Contact</label>
+                            <input type="text" name="contact" class="form-control" placeholder="Numéro de téléphone" value="{{ old('contact') }}" maxlength="50">
+                          </div>
+
+                          <div class="mb-3">
+                            <label class="form-label">Poids Net (kg) <span class="text-danger">*</span></label>
                             <input type="number" name="quantite" class="form-control js-appro-qte" data-parc="{{ $parc->id }}" min="0.01" step="0.01" placeholder="Ex: 5000" required>
                           </div>
 

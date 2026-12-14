@@ -56,6 +56,10 @@
                 <th>Type</th>
                 <th>Parc</th>
                 <th>Produit</th>
+                <th>N° Ticket</th>
+                <th>Nom</th>
+                <th>Prénom</th>
+                <th>Contact</th>
                 <th class="text-end">Quantité</th>
                 <th class="text-end">Montant</th>
                 <th>Réf. / Détail</th>
@@ -77,6 +81,10 @@
                   </td>
                   <td>{{ $tx->parc ?: '—' }}</td>
                   <td>{{ $tx->produit ?: '—' }}</td>
+                  <td>{{ !empty($tx->numero_ticket) ? $tx->numero_ticket : '—' }}</td>
+                  <td>{{ !empty($tx->nom) ? $tx->nom : '—' }}</td>
+                  <td>{{ !empty($tx->prenom) ? $tx->prenom : '—' }}</td>
+                  <td>{{ !empty($tx->contact) ? $tx->contact : '—' }}</td>
                   <td class="text-end fw-semibold {{ $sens === 'sortie' ? 'text-danger' : 'text-success' }}">
                     @if($qte === null)
                       —
@@ -105,7 +113,7 @@
                 </tr>
               @empty
                 <tr>
-                  <td colspan="7" class="text-center text-muted py-5">Aucune transaction pour ce filtre.</td>
+                  <td colspan="11" class="text-center text-muted py-5">Aucune transaction pour ce filtre.</td>
                 </tr>
               @endforelse
             </tbody>

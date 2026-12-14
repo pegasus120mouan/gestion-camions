@@ -261,6 +261,10 @@ class CommisEspaceController extends Controller
                 'prix_unitaire' => ['nullable', 'numeric', 'min:0'],
                 'date_entree' => ['required', 'date'],
                 'commentaire' => ['nullable', 'string', 'max:500'],
+                'numero_ticket' => ['nullable', 'string', 'max:100'],
+                'nom' => ['nullable', 'string', 'max:100'],
+                'prenom' => ['nullable', 'string', 'max:150'],
+                'contact' => ['nullable', 'string', 'max:50'],
             ]);
 
             $prixUnitaire = (float) (PrixUnitaireStock::prixPourProduitADate(
@@ -276,6 +280,10 @@ class CommisEspaceController extends Controller
                 'montant_total' => round($prixUnitaire * $quantite, 2),
                 'date_entree' => $validated['date_entree'],
                 'commentaire' => $validated['commentaire'] ?? ('Entrée stock commis — ' . ($commis->nom_complet ?: $user->login)),
+                'numero_ticket' => $validated['numero_ticket'] ?? null,
+                'nom' => $validated['nom'] ?? null,
+                'prenom' => $validated['prenom'] ?? null,
+                'contact' => $validated['contact'] ?? null,
             ]);
 
             return redirect()->route('commis.espace')
@@ -288,6 +296,10 @@ class CommisEspaceController extends Controller
             'prix_unitaire' => ['nullable', 'numeric', 'min:0'],
             'date_entree' => ['required', 'date'],
             'commentaire' => ['nullable', 'string', 'max:500'],
+            'numero_ticket' => ['nullable', 'string', 'max:100'],
+            'nom' => ['nullable', 'string', 'max:100'],
+            'prenom' => ['nullable', 'string', 'max:150'],
+            'contact' => ['nullable', 'string', 'max:50'],
         ]);
 
         $produit = Produit::query()->find($validated['produit_id']);
@@ -315,6 +327,10 @@ class CommisEspaceController extends Controller
             'statut' => 'ouvert',
             'etat' => 'actif',
             'commentaire' => $validated['commentaire'] ?? ('Ouverture / approvisionnement commis — ' . ($commis->nom_complet ?: $user->login)),
+            'numero_ticket' => $validated['numero_ticket'] ?? null,
+            'nom' => $validated['nom'] ?? null,
+            'prenom' => $validated['prenom'] ?? null,
+            'contact' => $validated['contact'] ?? null,
         ]);
 
         return redirect()->route('commis.espace')
@@ -449,6 +465,10 @@ class CommisEspaceController extends Controller
                 'montant' => (float) ($stock->montant_total ?? 0),
                 'reference' => $stock->code_stock,
                 'detail' => $stock->commentaire,
+                'numero_ticket' => $stock->numero_ticket,
+                'nom' => $stock->nom,
+                'prenom' => $stock->prenom,
+                'contact' => $stock->contact,
             ]);
 
             foreach ($stock->entreesStock()->orderByDesc('date_entree')->orderByDesc('id')->get() as $entree) {
@@ -474,6 +494,10 @@ class CommisEspaceController extends Controller
                     'detail' => $commentaire !== ''
                         ? $commentaire
                         : ($etape?->ficheSortie?->numero_fiche ?: null),
+                    'numero_ticket' => $entree->numero_ticket,
+                    'nom' => $entree->nom,
+                    'prenom' => $entree->prenom,
+                    'contact' => $entree->contact,
                 ]);
             }
         }
