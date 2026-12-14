@@ -303,6 +303,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/commis', [CommisController::class, 'index'])->name('commis.index');
     Route::post('/commis', [CommisController::class, 'store'])->name('commis.store');
     Route::put('/commis/{commi}', [CommisController::class, 'update'])->name('commis.update');
+    Route::patch('/commis/{commi}/statut', [CommisController::class, 'toggleStatut'])->name('commis.statut');
     Route::delete('/commis/{commi}', [CommisController::class, 'destroy'])->name('commis.destroy');
 
     Route::get('/tickets', [TicketController::class, 'index'])->name('tickets.index');

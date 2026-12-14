@@ -132,8 +132,42 @@ class CommisController extends Controller
             $query->where('id_pont', (int) $request->input('id_pont'));
         }
 
-        if ($request->filled('q')) {
-            $q = $request->string('q')->toString();
+        if ($request->filled('nom')) {
+            $nom = trim((string) $request->input('nom'));
+            $query->where('nom', 'like', "%{$nom}%");
+        }
+
+        if ($request->filled('prenom')) {
+            $prenom = trim((string) $request->input('prenom'));
+            $query->where('prenom', 'like', "%{$prenom}%");
+        }
+
+        if ($request->filled('contact')) {
+            $contact = trim((string) $request->input('contact'));
+            $query->where('contact', 'like', "%{$contact}%");
+        }
+
+        if ($request->filled('gerant')) {
+            $gerant = trim((string) $request->input('gerant'));
+            $query->where('gerant', 'like', "%{$gerant}%");
+        }
+
+        if ($request->filled('statut')) {
+            $statut = trim((string) $request->input('statut'));
+            if ($statut === Commis::STATUT_ACTIF) {
+                $query->where(function ($sub) {
+                    $sub->where('statut', Commis::STATUT_ACTIF)
+                        ->orWhereNull('statut')
+                        ->orWhere('statut', '');
+                });
+            } elseif ($statut === Commis::STATUT_DESACTIVE) {
+                $query->where('statut', Commis::STATUT_DESACTIVE);
+            }
+        }
+
+        // Compatibilité ancien paramètre q (recherche globale)
+        if ($request->filled('q') && ! $request->filled('nom') && ! $request->filled('prenom')) {
+            $q = trim((string) $request->input('q'));
             $query->where(function ($sub) use ($q) {
                 $sub->where('nom', 'like', "%{$q}%")
                     ->orWhere('prenom', 'like', "%{$q}%")
@@ -219,10 +253,24 @@ class CommisController extends Controller
                 'code_pin' => $validated['code_pin'],
                 'password' => $validated['password'],
                 'avatar' => $avatarPath,
+                'statut' => Commis::STATUT_ACTIF,
             ]);
         });
 
         return redirect()->route('commis.index')->with('success', 'Commis créé avec succès.');
+    }
+
+    public function toggleStatut(Commis $commi)
+    {
+        $commi->statut = $commi->isActif()
+            ? Commis::STATUT_DESACTIVE
+            : Commis::STATUT_ACTIF;
+        $commi->save();
+
+        $label = $commi->isActif() ? 'activé' : 'désactivé';
+
+        return redirect()->route('commis.index')
+            ->with('success', 'Commis « '.$commi->nom_complet.' » '.$label.'.');
     }
 
     public function update(Request $request, Commis $commi)

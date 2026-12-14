@@ -52,6 +52,10 @@ class CommisEspaceController extends Controller
             ]);
         }
 
+        if ($redirect = $this->deconnecterSiDesactive($request, $commis)) {
+            return $redirect;
+        }
+
         $idPont = (int) $commis->id_pont;
         $parcs = Parc::query()
             ->where('id_pont', $idPont)
@@ -163,6 +167,10 @@ class CommisEspaceController extends Controller
             ]);
         }
 
+        if ($redirect = $this->deconnecterSiDesactive($request, $commis)) {
+            return $redirect;
+        }
+
         $idPont = (int) $commis->id_pont;
         $filtre = (string) $request->query('type', 'tous');
         if (! in_array($filtre, ['tous', 'entrees', 'sorties', 'transferts', 'finances'], true)) {
@@ -204,6 +212,10 @@ class CommisEspaceController extends Controller
             ]);
         }
 
+        if ($redirect = $this->deconnecterSiDesactive($request, $commis)) {
+            return $redirect;
+        }
+
         $idPont = (int) $commis->id_pont;
 
         return view('commis.alertes', [
@@ -229,6 +241,10 @@ class CommisEspaceController extends Controller
         if (! $commis) {
             return redirect()->route('commis.espace')
                 ->withErrors(['error' => 'Aucun pont n\'est associé à votre compte.']);
+        }
+
+        if ($redirect = $this->deconnecterSiDesactive($request, $commis)) {
+            return $redirect;
         }
 
         $idPont = (int) $commis->id_pont;
@@ -685,6 +701,20 @@ class CommisEspaceController extends Controller
                 }
             })
             ->first();
+    }
+
+    private function deconnecterSiDesactive(Request $request, ?Commis $commis)
+    {
+        if (! $commis || ! $commis->isDesactive()) {
+            return null;
+        }
+
+        Auth::logout();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+
+        return redirect()->route('login')
+            ->withErrors(['login' => 'Compte désactivé. Contactez le gestionnaire.']);
     }
 
     private function pontAccepteEntreesStock(int $idPont): bool

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Commis;
 use App\Models\User;
 use App\Services\AccesPlateforme;
 use App\Services\ChefEquipeAuthService;
@@ -71,6 +72,22 @@ class AuthController extends Controller
             ['commis']
         );
         if ($commis) {
+            $profilCommis = Commis::query()
+                ->where(function ($q) use ($commis) {
+                    $q->where('user_id', $commis->id);
+                    $login = mb_strtolower(trim((string) $commis->login), 'UTF-8');
+                    if ($login !== '') {
+                        $q->orWhereRaw('LOWER(TRIM(login)) = ?', [$login]);
+                    }
+                })
+                ->first();
+
+            if ($profilCommis && $profilCommis->isDesactive()) {
+                return back()
+                    ->withErrors(['login' => 'Compte désactivé. Contactez le gestionnaire.'])
+                    ->onlyInput('login');
+            }
+
             $request->session()->regenerate();
             Auth::login($commis, (bool) ($credentials['remember'] ?? false));
             $acces->memoriserProfil($request, 'commis');

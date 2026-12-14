@@ -6,7 +6,7 @@
 <div class="row">
   <div class="col-md-6 mb-3">
     <label class="form-label">Pont <span class="text-danger">*</span></label>
-    <select name="id_pont" id="commis_pont_{{ $formSuffix }}" class="form-select @error('id_pont') is-invalid @enderror" required>
+    <select name="id_pont" id="commis_pont_{{ $formSuffix }}" class="form-select js-select2-pont-commis @error('id_pont') is-invalid @enderror" data-placeholder="Rechercher un pont…" required>
       <option value="">-- Sélectionner un pont --</option>
       @foreach($ponts as $pont)
         @php
@@ -24,6 +24,7 @@
         </option>
       @endforeach
     </select>
+    <div class="form-text">Tapez pour rechercher un pont.</div>
     @error('id_pont')
       <div class="invalid-feedback">{{ $message }}</div>
     @enderror
@@ -140,24 +141,37 @@
 </div>
 
 <script>
-document.addEventListener('DOMContentLoaded', function () {
-  var pontSelect = document.getElementById('commis_pont_{{ $formSuffix }}');
-  var gerantInput = document.getElementById('commis_gerant_{{ $formSuffix }}');
-  if (!pontSelect || !gerantInput) return;
+(function () {
+  function syncGerantCommis(suffix) {
+    var pontSelect = document.getElementById('commis_pont_' + suffix);
+    var gerantInput = document.getElementById('commis_gerant_' + suffix);
+    if (!pontSelect || !gerantInput) return;
 
-  var gerantHidden = document.getElementById('commis_gerant_nom_{{ $formSuffix }}');
-
-  function syncGerant() {
+    var gerantHidden = document.getElementById('commis_gerant_nom_' + suffix);
     var opt = pontSelect.options[pontSelect.selectedIndex];
-    var label = (opt && opt.dataset && opt.dataset.gerant) ? opt.dataset.gerant : '';
-    var nom = (opt && opt.dataset && opt.dataset.gerantNom) ? opt.dataset.gerantNom : label;
+    var label = '';
+    var nom = '';
+    if (opt && opt.value) {
+      label = opt.getAttribute('data-gerant') || '';
+      nom = opt.getAttribute('data-gerant-nom') || label;
+    }
     gerantInput.value = label;
     if (gerantHidden) {
       gerantHidden.value = nom;
     }
   }
 
-  pontSelect.addEventListener('change', syncGerant);
-  syncGerant();
-});
+  window.syncGerantCommis = window.syncGerantCommis || syncGerantCommis;
+
+  document.addEventListener('DOMContentLoaded', function () {
+    var suffix = @json((string) $formSuffix);
+    var pontSelect = document.getElementById('commis_pont_' + suffix);
+    if (!pontSelect) return;
+
+    pontSelect.addEventListener('change', function () {
+      syncGerantCommis(suffix);
+    });
+    syncGerantCommis(suffix);
+  });
+})();
 </script>

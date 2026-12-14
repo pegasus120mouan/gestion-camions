@@ -10,6 +10,10 @@ class Commis extends Model
 {
     protected $table = 'commis';
 
+    public const STATUT_ACTIF = 'actif';
+
+    public const STATUT_DESACTIVE = 'desactive';
+
     protected $fillable = [
         'id_pont',
         'nom_pont',
@@ -23,6 +27,7 @@ class Commis extends Model
         'code_pin',
         'password',
         'avatar',
+        'statut',
     ];
 
     protected $hidden = [
@@ -41,6 +46,16 @@ class Commis extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function isActif(): bool
+    {
+        return ($this->statut ?: self::STATUT_ACTIF) === self::STATUT_ACTIF;
+    }
+
+    public function isDesactive(): bool
+    {
+        return ! $this->isActif();
     }
 
     public function getNomCompletAttribute(): string
